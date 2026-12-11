@@ -7,7 +7,7 @@ escuchan o leen la clase, preparan tu material, te toman un simulacro con tiempo
 encuentran tus temas flojos y te arman un plan de repaso solo con ellos, agendado en tu calendario
 antes del examen. Unos días después, una reevaluación mide cuánto mejoraste y ajusta el plan.
 
-- **Pruébalo:** _(enlace pendiente)_
+- **Pruébalo:** https://repazo.vercel.app
 - **Video (2 min):** _(enlace pendiente)_
 
 ---
