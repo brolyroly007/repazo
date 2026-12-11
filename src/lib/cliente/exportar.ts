@@ -211,3 +211,38 @@ export function descargarAgenda(c: Clase) {
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Repazo//ES", "CALSCALE:GREGORIAN", ...eventos, "END:VCALENDAR"].join("\r\n");
   bajar(new Blob([ics], { type: "text/calendar;charset=utf-8" }), nombreArchivo(c, "ics"));
 }
+
+/** El plan en el formato que entiende el panel de Repazo para Deska (se pega en el panel). */
+export function datosParaDeska(c: Clase): string {
+  const dominio = new Map<string, number>();
+  for (const i of c.intentos) for (const d of i.correccion?.dominio ?? []) dominio.set(d.tema_id, Math.round(d.porcentaje));
+  const preguntas = [...(c.practica ?? []), ...c.intentos.flatMap((i) => i.examen.preguntas)]
+    .filter((p) => p.tipo === "opcion_multiple" && p.correcta >= 0 && p.opciones.length >= 2)
+    .filter((p, i, todas) => todas.findIndex((x) => x.enunciado === p.enunciado) === i)
+    .slice(0, 40);
+  return JSON.stringify({
+    repazo: 1,
+    clase: c.titulo,
+    curso: c.curso || c.analisis?.curso || "",
+    examen: c.fechaExamen,
+    temas: (c.analisis?.temas ?? []).map((t) => ({ id: t.id, nombre: t.nombre, dominio: dominio.get(t.id) ?? null })),
+    sesiones: (c.agenda?.eventos ?? []).map((e) => ({
+      id: e.id,
+      tipo: e.tipo,
+      titulo: e.titulo,
+      inicio: e.inicio,
+      fin: e.fin,
+      temas: e.tema_ids,
+      objetivo: e.objetivo ?? "",
+      hecha: !!e.hecha,
+    })),
+    practica: preguntas.map((p, i) => ({
+      id: `q${i + 1}`,
+      tema: p.tema_id,
+      enunciado: p.enunciado,
+      opciones: p.opciones,
+      correcta: p.correcta,
+      explicacion: p.explicacion,
+    })),
+  });
+}

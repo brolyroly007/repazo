@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "id": "repazo",
+  "name": "Repazo",
+  "version": "1.0.0",
+  "description": "Tu plan de repaso en el escritorio: qué te toca hoy, tus temas flojos y práctica rápida antes del examen.",
+  "author": "Repazo",
+  "icon": "icon.svg",
+  "color": "#e5a436",
+  "category": "productivity",
+  "permissions": ["agent", "notify"],
+  "sdk": 4,
+  "contributes": {
+    "panel": { "entry": "index.html", "scope": "workspace", "size": { "width": 380, "height": 580 } }
+  },
+  "agent": {
+    "actions": [
+      {
+        "name": "ver_plan",
+        "description": "Lee el plan de repaso del estudiante: curso, fecha del examen, cuánto domina cada tema (0 a 100) y sus sesiones de repaso con fecha, hora y si ya las hizo.",
+        "kind": "read",
+        "input": { "type": "object" },
+        "output": {
+          "type": "object",
+          "properties": {
+            "importado": { "type": "boolean" },
+            "clase": { "type": "string", "maxLength": 200 },
+            "curso": { "type": "string", "maxLength": 120 },
+            "examen": { "type": "string", "maxLength": 10 },
+            "dias_para_examen": { "type": "integer", "minimum": -3650, "maximum": 3650 },
+            "temas": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "maxLength": 40 },
+                  "nombre": { "type": "string", "maxLength": 120 },
+                  "dominio": { "type": "integer", "minimum": 0, "maximum": 100 },
+                  "nivel": { "type": "string", "maxLength": 20, "enum": ["domina", "en_progreso", "flojo", "sin_medir"] }
+                },
+                "required": ["id", "nombre", "dominio", "nivel"]
+              }
+            },
+            "sesiones": {
+              "type": "array",
+              "maxItems": 40,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "maxLength": 40 },
+                  "tipo": { "type": "string", "maxLength": 20, "enum": ["sesion", "reevaluacion"] },
+                  "titulo": { "type": "string", "maxLength": 200 },
+                  "inicio": { "type": "string", "maxLength": 16 },
+                  "minutos": { "type": "integer", "minimum": 0, "maximum": 600 },
+                  "temas": { "type": "string", "maxLength": 600 },
+                  "hecha": { "type": "boolean" }
+                },
+                "required": ["id", "tipo", "titulo", "inicio", "minutos", "temas", "hecha"]
+              }
+            }
+          },
+          "required": ["importado", "temas", "sesiones"]
+        }
+      },
+      {
+        "name": "que_toca_hoy",
+        "description": "Dice qué le toca repasar al estudiante ahora: la próxima sesión pendiente, con su hora, temas y objetivo.",
+        "kind": "read",
+        "input": { "type": "object" },
+        "output": {
+          "type": "object",
+          "properties": {
+            "hay_sesion": { "type": "boolean" },
+            "es_hoy": { "type": "boolean" },
+            "id": { "type": "string", "maxLength": 40 },
+            "titulo": { "type": "string", "maxLength": 200 },
+            "inicio": { "type": "string", "maxLength": 16 },
+            "minutos": { "type": "integer", "minimum": 0, "maximum": 600 },
+            "temas": { "type": "string", "maxLength": 600 },
+            "objetivo": { "type": "string", "maxLength": 600 },
+            "mensaje": { "type": "string", "maxLength": 400 }
+          },
+          "required": ["hay_sesion", "mensaje"]
+        }
+      },
+      {
+        "name": "pregunta_de_practica",
+        "description": "Da una pregunta de opción múltiple para tomarle al estudiante, sin la respuesta. Si no se indica tema, elige su tema más flojo.",
+        "kind": "read",
+        "input": {
+          "type": "object",
+          "properties": { "tema": { "type": "string", "maxLength": 120 } }
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "hay": { "type": "boolean" },
+            "id": { "type": "string", "maxLength": 40 },
+            "tema": { "type": "string", "maxLength": 120 },
+            "enunciado": { "type": "string", "maxLength": 2000 },
+            "opciones": { "type": "array", "maxItems": 6, "items": { "type": "string", "maxLength": 500 } }
+          },
+          "required": ["hay"]
+        }
+      },
+      {
+        "name": "revisar_respuesta",
+        "description": "Revisa la opción que eligió el estudiante (0 = A, 1 = B...) en una pregunta de práctica, guarda el resultado y devuelve la respuesta correcta con su explicación.",
+        "kind": "read",
+        "input": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string", "maxLength": 40 },
+            "opcion": { "type": "integer", "minimum": 0, "maximum": 5 }
+          },
+          "required": ["id", "opcion"]
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "encontrada": { "type": "boolean" },
+            "correcta": { "type": "boolean" },
+            "respuesta_correcta": { "type": "string", "maxLength": 500 },
+            "explicacion": { "type": "string", "maxLength": 2000 },
+            "dominio_del_tema": { "type": "integer", "minimum": 0, "maximum": 100 }
+          },
+          "required": ["encontrada", "correcta"]
+        }
+      },
+      {
+        "name": "marcar_sesion_hecha",
+        "description": "Marca como hecha una sesión de repaso del plan, usando su id de ver_plan o que_toca_hoy.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": { "id": { "type": "string", "maxLength": 40 } },
+          "required": ["id"]
+        }
+      },
+      {
+        "name": "registrar_resultado",
+        "description": "Guarda cuánto domina el estudiante un tema (0 a 100) después de practicarlo en otro lugar, para que el plan muestre lo que sigue flojo.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": {
+            "tema": { "type": "string", "maxLength": 120 },
+            "porcentaje": { "type": "integer", "minimum": 0, "maximum": 100 }
+          },
+          "required": ["tema", "porcentaje"]
+        }
+      },
+      {
+        "name": "agregar_tema_flojo",
+        "description": "Agrega al plan un tema que el estudiante dice no entender, para que lo repase antes del examen.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": {
+            "nombre": { "type": "string", "maxLength": 120 },
+            "motivo": { "type": "string", "maxLength": 300 }
+          },
+          "required": ["nombre"]
+        }
+      }
+    ]
+  }
+}

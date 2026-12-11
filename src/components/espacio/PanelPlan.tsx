@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { armarRepaso, marcarSesionHecha, reintentar, ultimoIntento } from "@/lib/cliente/conductor";
-import { descargarAgenda } from "@/lib/cliente/exportar";
+import { datosParaDeska, descargarAgenda } from "@/lib/cliente/exportar";
 import { conectarGoogle, googleDisponible, tokenGoogle } from "@/lib/cliente/google";
 import type { Pregunta } from "@/lib/esquemas";
 import { aInstante, duracionLegible, fechaLegible, horaLegible } from "@/lib/fechas";
@@ -40,6 +40,7 @@ function AgendaVista({ clase, agenda, onIr }: { clase: Clase; agenda: Agenda; on
   const temas = clase.analisis?.temas ?? [];
   const nombre = (id: string) => temas.find((t) => t.id === id)?.nombre ?? id;
   const [conectando, setConectando] = useState(false);
+  const [copiado, setCopiado] = useState(false);
   const [error, setError] = useState("");
   const conectado = useSyncExternalStore(sinSuscripcion, () => !!tokenGoogle(), () => false);
   const enlace = typeof window !== "undefined" ? `${location.origin}/clase/${clase.id}` : "";
@@ -50,6 +51,17 @@ function AgendaVista({ clase, agenda, onIr }: { clase: Clase; agenda: Agenda; on
     dias.set(d, [...(dias.get(d) ?? []), e]);
   }
   const hechas = agenda.eventos.filter((e) => e.hecha).length;
+
+  async function llevarADeska() {
+    setError("");
+    try {
+      await navigator.clipboard.writeText(datosParaDeska(clase));
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 4000);
+    } catch {
+      setError("No se pudo copiar. Permite el acceso al portapapeles e inténtalo otra vez.");
+    }
+  }
 
   async function llevarAGoogle() {
     setError("");
@@ -90,6 +102,9 @@ function AgendaVista({ clase, agenda, onIr }: { clase: Clase; agenda: Agenda; on
         ) : null}
         <Boton tamano="sm" variante="secundario" onClick={() => descargarAgenda(clase)}>
           <Icono nombre="descargar" tamano={16} /> Archivo para tu calendario (.ics)
+        </Boton>
+        <Boton tamano="sm" variante="secundario" onClick={() => void llevarADeska()}>
+          <Icono nombre="externo" tamano={16} /> {copiado ? "Copiado: pégalo en el panel" : "Llevar a Deska"}
         </Boton>
       </div>
       {error && (
