@@ -347,7 +347,7 @@ export function PanelReevaluacion({ clase, onIr }: { clase: Clase; onIr: (p: Pas
                     <p className="font-semibold">{nombre(d.tema_id)}</p>
                     {delta !== null && (
                       <span className={cx("text-sm font-bold tabular-nums", delta > 0 ? "text-[#22573C]" : delta < 0 ? "text-[#9C3A26]" : "text-gris")}>
-                        {delta > 0 ? `+${delta}` : delta} puntos
+                        {delta > 0 ? `+${delta}` : delta} %
                       </span>
                     )}
                   </div>

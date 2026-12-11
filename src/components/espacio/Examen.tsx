@@ -371,7 +371,7 @@ function Revision({ intento, temas }: { intento: Intento; temas: Tema[] }) {
                   <p className="text-sm leading-relaxed text-tinta-2">{cp.comentario}</p>
                 </div>
               )}
-              {cp?.veredicto !== "correcta" && p.explicacion && (
+              {cp?.veredicto !== "correcta" && !cp?.comentario && p.explicacion && (
                 <p className="mt-2 text-sm leading-relaxed text-gris">
                   <span className="font-semibold text-tinta-2">Por qué: </span>
                   {p.explicacion}
@@ -402,6 +402,17 @@ export function Nota({ correccion, tamano = "grande" }: { correccion: Correccion
   );
 }
 
+/** El titular del resultado: cuántos temas toca reforzar, que es lo que decide el plan. */
+function titularResultado(c: Correccion, tipo: Intento["tipo"]): string {
+  const flojos = c.dominio.filter((d) => d.nivel !== "domina").length;
+  if (tipo === "reevaluacion") {
+    if (flojos === 0) return "Ya dominas lo que repasaste";
+    return flojos === 1 ? "1 tema todavía por reforzar" : `${flojos} temas todavía por reforzar`;
+  }
+  if (flojos === 0) return "Dominas todos los temas";
+  return flojos === 1 ? "1 tema por reforzar" : `${flojos} temas por reforzar`;
+}
+
 export function ResultadoExamen({ intento, temas }: { intento: Intento; temas: Tema[] }) {
   const c = intento.correccion;
   if (!c) return null;
@@ -414,9 +425,12 @@ export function ResultadoExamen({ intento, temas }: { intento: Intento; temas: T
             <p className="text-sm font-semibold uppercase tracking-wider text-gris">
               {intento.tipo === "simulacro" ? "Tu simulacro" : "Tu reevaluación"}
             </p>
-            <p className="titulo mt-1 text-2xl font-bold">
-              {c.puntaje.toLocaleString("es-PE")} de {c.maximo} puntos
-            </p>
+            <p className="titulo mt-1 text-2xl font-bold">{titularResultado(c, intento.tipo)}</p>
+            {c.maximo !== 20 && (
+              <p className="mt-0.5 text-sm font-semibold text-gris">
+                {c.puntaje.toLocaleString("es-PE")} de {c.maximo} puntos
+              </p>
+            )}
             <p className="mt-2 max-w-xl leading-relaxed text-tinta-2">{c.resumen}</p>
           </div>
         </div>
