@@ -10,7 +10,7 @@ encuentran tus temas flojos y te arman un plan de repaso solo con ellos, agendad
 antes del examen. Unos días después, una reevaluación mide cuánto mejoraste y ajusta el plan.
 
 - **Pruébalo:** https://repazo.vercel.app
-- **Video (2 min):** _(enlace pendiente)_
+- **Video (1 min 19 s):** https://drive.google.com/file/d/1ekEwe7n48efkHaV-hP-YjA3DOgu6_92l/view
 
 ---
 
