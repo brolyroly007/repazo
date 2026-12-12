@@ -49,7 +49,7 @@ const NIVELES_PORTADA = [
   { id: "universidad", emoji: "🎓", titulo: "Universidad", curso: "Microeconomía · Clase 4", duda: "¿cuándo se desplaza la curva?" },
 ] as const;
 
-export function Portada() {
+export function Portada({ conHero = true }: { conHero?: boolean } = {}) {
   const [nivel, setNivel] = useState<(typeof NIVELES_PORTADA)[number]["id"]>("colegio");
   const ejemplo = NIVELES_PORTADA.find((n) => n.id === nivel) ?? NIVELES_PORTADA[0];
   return (
@@ -57,6 +57,7 @@ export function Portada() {
       {/* Fondo de colores: manchas suaves con los colores de la marca */}
       <div aria-hidden className="portada-fondo pointer-events-none absolute inset-0 -z-10" />
 
+      {conHero && (
       <section aria-label="Repazo" className={cx(CONTENEDOR, "grid items-center gap-8 pt-28 pb-10 sm:pt-32 lg:min-h-[88svh] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12 lg:pt-24 lg:pb-12")}>
         <div className="relative">
           <a
@@ -137,6 +138,7 @@ export function Portada() {
           ))}
         </div>
       </section>
+      )}
 
       {/* Tres pasos */}
       <section id="como-funciona" aria-label="Cómo funciona" className={cx(CONTENEDOR, "scroll-mt-24 pb-20")}>

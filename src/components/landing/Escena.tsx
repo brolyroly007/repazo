@@ -233,7 +233,7 @@ export function Escena() {
           </Pildora>
         </div>
         <p className="mt-5 flex items-center gap-2 text-[12.5px] text-gris">
-          <Icono nombre="check" tamano={14} /> Sin cuenta · Funciona desde el navegador
+          <Icono nombre="check" tamano={14} /> Sin cuenta · Para colegio, instituto y universidad
         </p>
       </section>
 

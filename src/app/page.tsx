@@ -8,6 +8,7 @@ import { Cierre, Pie, Preguntas } from "@/components/landing/Final";
 import { Formatos } from "@/components/landing/Formatos";
 import { Funciones } from "@/components/landing/Funciones";
 import { Navegacion } from "@/components/landing/Navegacion";
+import { Escena } from "@/components/landing/Escena";
 import { Portada } from "@/components/landing/Portada";
 import "@/components/landing/landing.css";
 
@@ -35,7 +36,11 @@ export default function Landing() {
     <div className={`${titular.variable} ${cuerpo.variable} landing flex min-h-full flex-col`}>
       <Navegacion />
       <main className="flex-1">
-        <Portada />
+        <div className="relative isolate">
+          <div aria-hidden className="portada-fondo pointer-events-none absolute inset-0 -z-10" />
+          <Escena />
+        </div>
+        <Portada conHero={false} />
         <Formatos />
         <Ciclo />
         <BandaSimulacro />
