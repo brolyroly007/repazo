@@ -5,7 +5,7 @@
  * - `confirmado`: se puede afirmar en cualquier texto.
  * - `porConfirmar`: sale del JSON de ejemplo. Solo puede aparecer DENTRO de recortes
  *   de producto (tarjetas, gráficos), nunca como afirmación en un texto.
- *   Antes de publicar, estas cifras se revisan con la clase real.
+ *   Revisadas el 11-dic con la clase real: examen, temas, porcentajes y sesiones coinciden.
  */
 
 export const PRUEBA = {
@@ -28,15 +28,15 @@ export const PRUEBA = {
   porConfirmar: {
     examen: { dia: "jue 17", largo: "jueves 17 de diciembre" },
     temas: [
-      { corto: "T1", nombre: "Ley de la demanda", simulacro: 100 },
-      { corto: "T2", nombre: "Movimiento vs. desplazamiento de la curva", simulacro: 100 },
-      { corto: "T3", nombre: "Determinantes que desplazan la demanda", simulacro: 0 },
-      { corto: "T4", nombre: "Oferta y sus determinantes", simulacro: 100 },
-      { corto: "T5", nombre: "Equilibrio, excedente y escasez", simulacro: 100 },
+      { corto: "T1", nombre: "Demanda y movimiento sobre la curva", simulacro: 100 },
+      { corto: "T2", nombre: "Determinantes que desplazan la demanda", simulacro: 0 },
+      { corto: "T3", nombre: "Oferta y sus desplazamientos", simulacro: 100 },
+      { corto: "T4", nombre: "Cálculo del equilibrio", simulacro: 100 },
+      { corto: "T5", nombre: "Excedente y escasez", simulacro: 100 },
       { corto: "T6", nombre: "Cambios en el equilibrio", simulacro: 92 },
       { corto: "T7", nombre: "Precios máximos y mínimos", simulacro: 0 },
     ],
-    sesiones: ["Qué desplaza la demanda", "Precios máximos y mínimos", "Mezcla de los dos temas"],
+    sesiones: ["Desplazar la demanda vs. moverse sobre ella", "Precios máximos y mínimos", "Práctica mixta tipo examen"],
   },
 } as const;
 
