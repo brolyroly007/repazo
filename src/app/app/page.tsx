@@ -26,8 +26,7 @@ export default function App() {
             </Subrayado>
           </h1>
           <p className="mx-auto mt-4 max-w-[640px] px-2 text-center text-bajada text-balance text-tinta-2">
-            Graba la clase mientras la ves, sube la grabación o{" "}los{" "}archivos que{" "}te{" "}dejaron, y dinos cuándo
-            es el examen.
+            Para el colegio, el instituto o la universidad. Son cuatro pasos cortos y tu repaso queda listo.
           </p>
           <div className="mt-10">
             <NuevaClase />
