@@ -54,3 +54,22 @@
     transform: none !important;
   }
 }
+
+/* Portada: fondo de colores y movimiento suave */
+.portada-fondo {
+  background:
+    radial-gradient(42% 55% at 8% 18%, rgb(214 235 232 / 0.95) 0%, transparent 70%),
+    radial-gradient(38% 48% at 92% 12%, rgb(246 220 166 / 0.85) 0%, transparent 70%),
+    radial-gradient(40% 50% at 78% 88%, rgb(253 227 220 / 0.95) 0%, transparent 70%),
+    radial-gradient(35% 40% at 20% 95%, rgb(220 234 250 / 0.8) 0%, transparent 70%),
+    var(--color-papel);
+}
+@keyframes portada-flotar {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.portada-flota { animation: portada-flotar 6s ease-in-out infinite; }
+.portada-burbuja { animation: portada-flotar 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .portada-flota, .portada-burbuja { animation: none; }
+}

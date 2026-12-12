@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -19,7 +20,7 @@ import { diasEntre, fechaLegible, sumarDias } from "@/lib/fechas";
 import type { Preferencias, TipoFuente } from "@/lib/tipos";
 import { IlusClaseVirtual, IlusDocumentos, IlusGrabacion, IlusTexto } from "../ilustraciones";
 import { useHoy } from "../movimiento";
-import { Aviso, Boton, Icono, Marco, Rotulo, Tarjeta, cx } from "../ui";
+import { Aviso, Boton, Icono, Marco, Rotulo, cx } from "../ui";
 
 /*
  * Formulario «Empieza con tu clase». La sección y su título los pone page.tsx;
@@ -571,6 +572,110 @@ function Grabadora({
 
 /* ---------- Formulario ---------- */
 
+/* ── Formulario por pasos ─────────────────────────────────────────────── */
+
+type Nivel = "colegio" | "instituto" | "universidad";
+
+const NIVELES: { id: Nivel; titulo: string; detalle: string; emoji: string; color: string; fondo: string; anillo: string }[] = [
+  { id: "colegio", titulo: "Colegio", detalle: "Primaria o secundaria", emoji: "🎒", color: "var(--color-coral)", fondo: "var(--color-coral-suave)", anillo: "ring-coral" },
+  { id: "instituto", titulo: "Instituto o escuela", detalle: "Técnica o profesional", emoji: "🛠️", color: "var(--color-mostaza)", fondo: "var(--color-mostaza-suave)", anillo: "ring-mostaza" },
+  { id: "universidad", titulo: "Universidad", detalle: "Pregrado o posgrado", emoji: "🎓", color: "var(--color-petroleo)", fondo: "var(--color-petroleo-suave)", anillo: "ring-petroleo" },
+];
+
+/** Lo que llega al Orquestador junto a «lo que le preocupa» (no cambia la API). */
+const NIVEL_PARA_AGENTES: Record<Nivel, string> = {
+  colegio: "(Estudia en el colegio: explica con palabras sencillas.)",
+  instituto: "(Estudia en un instituto o escuela técnica.)",
+  universidad: "(Estudia en la universidad.)",
+};
+
+const EJEMPLOS: Record<Nivel, { curso: string; preocupacion: string; ayudaClase: string }> = {
+  colegio: {
+    curso: "Biología · 3.º de secundaria",
+    preocupacion: "no entiendo cómo funciona la fotosíntesis",
+    ayudaClase: "Ponle un nombre para encontrarla después. Por ejemplo, el curso y tu grado.",
+  },
+  instituto: {
+    curso: "Contabilidad básica · Ciclo 2",
+    preocupacion: "me confundo con el debe y el haber",
+    ayudaClase: "Ponle un nombre para encontrarla después. Por ejemplo, el curso y tu ciclo.",
+  },
+  universidad: {
+    curso: "Microeconomía · Clase 4",
+    preocupacion: "no entiendo cuándo se desplaza la curva",
+    ayudaClase: "Ponle un nombre para encontrarla después. Por ejemplo, el curso y el número de clase.",
+  },
+};
+
+const PASOS_FORM = [
+  { corto: "Dónde estudias", titulo: "¿Dónde estudias?", ayuda: "Así Repazo te habla a tu nivel.", imagen: "/ilustraciones/hero-chico.webp", fondo: "var(--color-mostaza-suave)" },
+  { corto: "Tu clase", titulo: "¿Qué clase es?", ayuda: "", imagen: "/ilustraciones/plan.webp", fondo: "var(--color-cielo-suave)" },
+  { corto: "Súbela", titulo: "Sube tu clase", ayuda: "Grábala, sube el archivo o pega el texto. Elige una opción.", imagen: "/ilustraciones/escolar.webp", fondo: "var(--color-petroleo-suave)" },
+  { corto: "Tu examen", titulo: "¿Cuándo es tu examen?", ayuda: "Con la fecha armamos tu plan de repaso.", imagen: "/ilustraciones/listo.webp", fondo: "var(--color-coral-suave)" },
+] as const;
+
+function ElegirNivel({
+  valor,
+  onCambio,
+  onElegir,
+}: {
+  valor: Nivel | null;
+  onCambio: (n: Nivel) => void;
+  onElegir: (n: Nivel) => void;
+}) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  function mover(e: KeyboardEvent<HTMLButtonElement>, i: number) {
+    const delta = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!delta) return;
+    e.preventDefault();
+    const j = (i + delta + NIVELES.length) % NIVELES.length;
+    onCambio(NIVELES[j].id);
+    refs.current[j]?.focus();
+  }
+  const activo = valor ? NIVELES.findIndex((n) => n.id === valor) : 0;
+  return (
+    <div role="radiogroup" aria-label="¿Dónde estudias?" className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+      {NIVELES.map((n, i) => {
+        const elegido = n.id === valor;
+        return (
+          <button
+            key={n.id}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={elegido}
+            tabIndex={i === activo ? 0 : -1}
+            onClick={() => onElegir(n.id)}
+            onKeyDown={(e) => mover(e, i)}
+            className={cx(
+              "relative flex items-center gap-4 rounded-tarjeta bg-hoja p-4 text-left sm:flex-col sm:items-start sm:p-5",
+              "transition-[translate,box-shadow] duration-300 ease-rebote motion-reduce:transition-none",
+              elegido
+                ? cx("-translate-y-1 shadow-elevada ring-[3px]", n.anillo)
+                : "shadow-suave hover:-translate-y-0.5 hover:shadow-flotante motion-reduce:hover:translate-y-0",
+            )}
+          >
+            <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-[18px] text-[34px] sm:size-20 sm:text-[42px]" style={{ background: n.fondo }}>
+              {n.emoji}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[18px] font-semibold leading-6 text-tinta">{n.titulo}</span>
+              <span className="mt-0.5 block text-[14px] text-gris">{n.detalle}</span>
+            </span>
+            {elegido && (
+              <span className="absolute right-3 top-3">
+                <Insignia color={n.color} sobre="#fff" />
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function NuevaClase() {
   const router = useRouter();
   const hoy = useHoy();
@@ -588,6 +693,9 @@ export function NuevaClase() {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
   const [estado, setEstado] = useState<{ claude: boolean; transcripcion: boolean; archivos: boolean } | null>(null);
+  const [paso, setPaso] = useState(0);
+  const [nivel, setNivel] = useState<Nivel | null>(null);
+  const tituloRef = useRef<HTMLHeadingElement>(null);
 
   const fechaExamen = fechaElegida || (hoy ? sumarDias(hoy, 7) : "");
   const manana = hoy ? sumarDias(hoy, 1) : "";
@@ -639,7 +747,7 @@ export function NuevaClase() {
       const id = await nuevaClase({
         curso,
         fechaExamen,
-        preocupacion,
+        preocupacion: [nivel ? NIVEL_PARA_AGENTES[nivel] : "", preocupacion.trim()].filter(Boolean).join(" "),
         preferencias: { franja, minutosSesion: minutos },
         archivos,
         texto: textoValido ? texto : undefined,
@@ -652,219 +760,288 @@ export function NuevaClase() {
     }
   }
 
+  const pasoActual = PASOS_FORM[paso];
+  const ej = EJEMPLOS[nivel ?? "universidad"];
+  const puedeSeguir =
+    paso === 0 ? !!nivel : paso === 2 ? hayContenido && !grabando && !faltaArchivos && !faltaVoz : true;
+  const motivo =
+    paso === 0
+      ? "Elige dónde estudias."
+      : paso === 2
+        ? grabando
+          ? "Primero termina la grabación."
+          : "Agrega tu clase: una grabación, un PDF, fotos o el texto."
+        : "";
+
+  function irA(n: number) {
+    setError("");
+    setPaso(n);
+    // El foco va al título del paso nuevo, para lectores de pantalla y teclado.
+    requestAnimationFrame(() => tituloRef.current?.focus());
+  }
+
   return (
-    <Marco tono="var(--color-petroleo-suave)" className="mx-auto max-w-contenido p-4 sm:p-8 xl:p-12">
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start xl:gap-10">
-        {/* Paso 1 · Tu clase (desde 1280 baja 28 px: su rótulo queda a la altura del de la tarjeta del paso 2) */}
-        <div className="min-w-0 xl:pt-7">
-          <div className="px-1 sm:px-0">
-            <Rotulo color="var(--color-petroleo-oscuro)">1 · Tu clase</Rotulo>
-            {/* Destino del foco cuando se borra la última clase de «Tus clases» (TusClases.tsx). */}
-            <h3 data-destino-foco tabIndex={-1} className="titulo mt-1.5 text-tarjeta text-tinta">
-              ¿Cómo nos llega tu clase?
-            </h3>
-          </div>
-
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4">
-            {OPCIONES.map((o) => {
-              const activa = o.id === modo;
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => setModo(o.id)}
-                  aria-pressed={activa}
-                  // Mientras graba, cambiar de opción desmontaría la grabadora y se perdería el audio.
-                  disabled={grabando && !activa}
-                  className={cx(
-                    "relative flex flex-col overflow-hidden rounded-tarjeta bg-hoja text-left",
-                    "transition-[translate,box-shadow,opacity] duration-300 ease-rebote motion-reduce:transition-none",
-                    "disabled:cursor-not-allowed disabled:opacity-50",
-                    activa
-                      ? cx("-translate-y-1 shadow-elevada ring-[3px]", o.anillo)
-                      : "shadow-suave enabled:hover:-translate-y-0.5 enabled:hover:shadow-flotante motion-reduce:hover:translate-y-0",
-                  )}
-                >
-                  <span
-                    aria-hidden
-                    className="grid h-[104px] w-full place-items-center sm:h-32 md:h-[150px]"
-                    style={{ background: zonaIlus(o.suave, o.color) }}
-                  >
-                    <o.Ilus className="h-[86%] w-auto max-w-[92%]" />
-                  </span>
-                  <span className="block flex-1 p-4">
-                    <span className="block text-[17px] font-semibold leading-[22px] text-tinta">{o.titulo}</span>
-                    <span className="mt-1 block text-[14px] leading-5 text-gris">{o.detalle}</span>
-                  </span>
-                  {activa && (
-                    <span className="absolute right-2.5 top-2.5">
-                      <Insignia color={o.color} sobre={o.sobre} />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-6">
-            {modo === "grabar" && <Grabadora alTerminar={(f) => agregar([f])} alGrabar={setGrabando} />}
-            {modo === "subir" && (
-              <ZonaArchivos
-                accept={ACEPTA_GRABACION}
-                titulo={"Elige o suelta la\u00a0grabación de\u00a0tu\u00a0clase"}
-                detalle="MP3, M4A, WAV, WEBM, MP4 o MOV. Si el video pesa mucho, mejor sube solo el audio."
-                Ilus={IlusGrabacion}
-                alElegir={agregar}
-              />
-            )}
-            {modo === "documentos" && (
-              <ZonaArchivos
-                accept={ACEPTA_DOCUMENTOS}
-                titulo={"Elige o suelta el\u00a0PDF o las\u00a0fotos"}
-                detalle="PDF de hasta 24 MB e imágenes de hasta 10 MB. También PowerPoint (.pptx) y Word (.docx)."
-                Ilus={IlusDocumentos}
-                alElegir={agregar}
-              />
-            )}
-            {modo === "texto" && (
-              <div>
-                <textarea
-                  value={texto}
-                  onChange={(e) => setTexto(e.target.value)}
-                  rows={8}
-                  aria-label="Texto de tu clase"
-                  placeholder="Pega aquí la transcripción de tu clase o tus apuntes…"
-                  className="block w-full resize-y rounded-tarjeta bg-hoja p-4 text-[16px] leading-relaxed text-tinta shadow-suave ring-1 ring-[rgb(30_26_22/0.16)] transition-shadow duration-200 placeholder:text-gris-2 focus:ring-2 focus:ring-petroleo"
-                />
-                <p className="mt-2 px-1 text-[13px] text-gris">
-                  {textoValido ? `${contarPalabras(texto)} palabras` : "Pega al menos unas pocas líneas."}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {rechazos.length > 0 && (
-            <Aviso tipo="error" className="mt-4">
-              {rechazos.map((r) => (
-                <p key={r}>{r}</p>
-              ))}
-            </Aviso>
-          )}
-
-          {(archivos.length > 0 || mostrarTexto) && (
-            <div className="mt-6">
-              <p className="px-1 text-[14px] font-semibold text-tinta-2">Vas a usar</p>
-              <ul className="mt-2 space-y-2">
-                {archivos.map((f, i) => {
-                  const tipo = TIPOS[tipoDeArchivo(f) ?? "texto"];
-                  return (
-                    <li
-                      key={`${f.name}-${f.size}`}
-                      className="flex animate-aparecer items-center gap-3 rounded-caja bg-hoja py-2 pl-3 pr-2 shadow-suave"
-                    >
-                      <ChipTipo {...tipo} />
-                      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-tinta">{f.name}</span>
-                      <span className="shrink-0 text-[13px] text-gris">{peso(f.size)}</span>
-                      <BotonQuitar
-                        etiqueta={`Quitar ${f.name}`}
-                        onClick={() => setArchivos((a) => a.filter((_, j) => j !== i))}
-                      />
-                    </li>
-                  );
-                })}
-                {mostrarTexto && (
-                  <li className="flex animate-aparecer items-center gap-3 rounded-caja bg-hoja py-2 pl-3 pr-2 shadow-suave">
-                    <ChipTipo {...TIPOS.texto} />
-                    <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-tinta">Texto pegado</span>
-                    <span className="shrink-0 text-[13px] text-gris">{contarPalabras(texto)} palabras</span>
-                    <BotonQuitar etiqueta="Quitar el texto pegado" onClick={() => setTexto("")} />
-                  </li>
+    <Marco tono="var(--color-petroleo-suave)" className="mx-auto max-w-[980px] p-4 sm:p-8">
+      {/* Progreso */}
+      <div className="flex items-center gap-3 px-1">
+        <ol className="flex flex-1 items-center gap-2" aria-label="Pasos">
+          {PASOS_FORM.map((x, i) => (
+            <li key={x.corto} className="flex flex-1 flex-col gap-1.5">
+              <span
+                className={cx(
+                  "h-2 rounded-full transition-colors duration-300",
+                  i <= paso ? "bg-mostaza" : "bg-hoja/80",
                 )}
-              </ul>
-              {(faltaArchivos || faltaVoz) && (
-                <Aviso tipo="error" className="mt-3">
-                  {faltaArchivos
-                    ? "Este servidor todavía no puede recibir archivos. Por ahora pega el texto de la clase."
-                    : "Este servidor todavía no puede transcribir grabaciones. Por ahora sube PDF, fotos o pega el texto."}
-                </Aviso>
-              )}
-            </div>
-          )}
+              />
+              <span className={cx("hidden text-[12.5px] font-semibold sm:block", i === paso ? "text-petroleo-oscuro" : "text-gris")}>
+                {i + 1}. {x.corto}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div className="mt-6 grid items-start gap-6 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8">
+        <div
+          aria-hidden
+          className="mx-auto grid aspect-square w-[150px] place-items-center overflow-hidden rounded-[28px] shadow-suave md:w-full"
+          style={{ background: pasoActual.fondo }}
+        >
+          <Image key={pasoActual.imagen} src={pasoActual.imagen} alt="" width={440} height={440} className="h-full w-full animate-aparecer object-contain p-3" />
         </div>
 
-        {/* Paso 2 · Tu examen */}
-        <Tarjeta className="p-5 sm:p-7 xl:sticky xl:top-[88px]">
-          <Rotulo color="var(--color-petroleo-oscuro)">2 · Tu examen</Rotulo>
-          <h3 className="titulo mt-1.5 text-tarjeta text-tinta">¿Para cuándo lo necesitas?</h3>
+        <div className="min-w-0">
+          <Rotulo color="var(--color-petroleo-oscuro)">
+            Paso {paso + 1} de {PASOS_FORM.length}
+          </Rotulo>
+          {/* Destino del foco cuando se borra la última clase de «Tus clases» (TusClases.tsx). */}
+          <h3 ref={tituloRef} data-destino-foco tabIndex={-1} className="titulo mt-1.5 text-tarjeta text-tinta outline-none">
+            {pasoActual.titulo}
+          </h3>
+          <p className="mt-1 text-[15px] text-tinta-2" aria-live="polite">
+            {paso === 1 ? ej.ayudaClase : pasoActual.ayuda}
+          </p>
 
-          <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-1">
-            <Campo
-              etiqueta="Fecha del examen"
-              ayuda={
-                <p
-                  id={idAyudaFecha}
-                  className={cx(
-                    "mt-1.5 min-h-[18px] text-[13px] leading-[18px]",
-                    dias !== null && dias < 1 ? "text-coral-oscuro" : "text-gris-2",
+          <div className="mt-6">
+            {paso === 0 && (
+              <ElegirNivel
+                valor={nivel}
+                onCambio={setNivel}
+                onElegir={(n) => {
+                  setNivel(n);
+                  irA(1);
+                }}
+              />
+            )}
+
+            {paso === 1 && (
+              <div className="grid gap-5">
+                <Campo etiqueta="Curso o clase" opcional>
+                  <input
+                    value={curso}
+                    onChange={(e) => setCurso(e.target.value)}
+                    placeholder={`Ej.: ${ej.curso}`}
+                    maxLength={80}
+                    className={CAMPO}
+                  />
+                </Campo>
+                <Campo etiqueta="¿Qué te preocupa de esta clase?" opcional>
+                  <textarea
+                    value={preocupacion}
+                    onChange={(e) => setPreocupacion(e.target.value)}
+                    placeholder={`Ej.: ${ej.preocupacion}`}
+                    maxLength={300}
+                    rows={2}
+                    className={cx(CAMPO_BASE, "field-sizing-content max-h-40 min-h-[76px] resize-none py-[13px] leading-6")}
+                  />
+                </Campo>
+              </div>
+            )}
+
+            {paso === 2 && (
+              <div>
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4">
+                  {OPCIONES.map((o) => {
+                    const activa = o.id === modo;
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        onClick={() => setModo(o.id)}
+                        aria-pressed={activa}
+                        // Mientras graba, cambiar de opción desmontaría la grabadora y se perdería el audio.
+                        disabled={grabando && !activa}
+                        className={cx(
+                          "relative flex flex-col overflow-hidden rounded-tarjeta bg-hoja text-left",
+                          "transition-[translate,box-shadow,opacity] duration-300 ease-rebote motion-reduce:transition-none",
+                          "disabled:cursor-not-allowed disabled:opacity-50",
+                          activa
+                            ? cx("-translate-y-1 shadow-elevada ring-[3px]", o.anillo)
+                            : "shadow-suave enabled:hover:-translate-y-0.5 enabled:hover:shadow-flotante motion-reduce:hover:translate-y-0",
+                        )}
+                      >
+                        <span
+                          aria-hidden
+                          className="grid h-[104px] w-full place-items-center sm:h-32 md:h-[150px]"
+                          style={{ background: zonaIlus(o.suave, o.color) }}
+                        >
+                          <o.Ilus className="h-[86%] w-auto max-w-[92%]" />
+                        </span>
+                        <span className="block flex-1 p-4">
+                          <span className="block text-[17px] font-semibold leading-[22px] text-tinta">{o.titulo}</span>
+                          <span className="mt-1 block text-[14px] leading-5 text-gris">{o.detalle}</span>
+                        </span>
+                        {activa && (
+                          <span className="absolute right-2.5 top-2.5">
+                            <Insignia color={o.color} sobre={o.sobre} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-6">
+                  {modo === "grabar" && <Grabadora alTerminar={(f) => agregar([f])} alGrabar={setGrabando} />}
+                  {modo === "subir" && (
+                    <ZonaArchivos
+                      accept={ACEPTA_GRABACION}
+                      titulo={"Elige o suelta la\u00a0grabación de\u00a0tu\u00a0clase"}
+                      detalle="MP3, M4A, WAV, WEBM, MP4 o MOV. Si el video pesa mucho, mejor sube solo el audio."
+                      Ilus={IlusGrabacion}
+                      alElegir={agregar}
+                    />
                   )}
-                >
-                  {dias === null
-                    ? ""
-                    : dias < 1
-                      ? "Elige una fecha desde mañana."
-                      : `${dias === 1 ? "Falta 1 día" : `Faltan ${dias} días`} · ${fechaLegible(fechaExamen)}`}
-                </p>
-              }
-            >
-              <input
-                type="date"
-                value={fechaExamen}
-                min={manana || undefined}
-                onChange={(e) => setFechaElegida(e.target.value)}
-                aria-describedby={idAyudaFecha}
-                className={CAMPO}
-              />
-            </Campo>
-            <Campo etiqueta="Curso" opcional>
-              <input
-                value={curso}
-                onChange={(e) => setCurso(e.target.value)}
-                placeholder="Ej.: Microeconomía"
-                maxLength={80}
-                className={CAMPO}
-              />
-            </Campo>
-            <Campo etiqueta="¿Qué te preocupa de esta clase?" opcional className="md:col-span-2 xl:col-span-1">
-              {/* Área de texto de una línea que crece con lo que se escribe: en el celular el ejemplo
-                  ocupa dos líneas y se lee entero (en un <input> quedaba cortado). */}
-              <textarea
-                value={preocupacion}
-                onChange={(e) => setPreocupacion(e.target.value)}
-                placeholder="Ej.: no entiendo cuándo se desplaza la curva"
-                maxLength={300}
-                rows={1}
-                className={cx(
-                  CAMPO_BASE,
-                  "field-sizing-content max-h-40 min-h-[76px] resize-none py-[13px] leading-6 sm:min-h-[52px]",
+                  {modo === "documentos" && (
+                    <ZonaArchivos
+                      accept={ACEPTA_DOCUMENTOS}
+                      titulo={"Elige o suelta el\u00a0PDF o las\u00a0fotos"}
+                      detalle="PDF de hasta 24 MB e imágenes de hasta 10 MB. También PowerPoint (.pptx) y Word (.docx)."
+                      Ilus={IlusDocumentos}
+                      alElegir={agregar}
+                    />
+                  )}
+                  {modo === "texto" && (
+                    <div>
+                      <textarea
+                        value={texto}
+                        onChange={(e) => setTexto(e.target.value)}
+                        rows={8}
+                        aria-label="Texto de tu clase"
+                        placeholder="Pega aquí la transcripción de tu clase o tus apuntes…"
+                        className="block w-full resize-y rounded-tarjeta bg-hoja p-4 text-[16px] leading-relaxed text-tinta shadow-suave ring-1 ring-[rgb(30_26_22/0.16)] transition-shadow duration-200 placeholder:text-gris-2 focus:ring-2 focus:ring-petroleo"
+                      />
+                      <p className="mt-2 px-1 text-[13px] text-gris">
+                        {textoValido ? `${contarPalabras(texto)} palabras` : "Pega al menos unas pocas líneas."}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+          {rechazos.length > 0 && (
+                  <Aviso tipo="error" className="mt-4">
+                    {rechazos.map((r) => (
+                      <p key={r}>{r}</p>
+                    ))}
+                  </Aviso>
                 )}
-              />
-            </Campo>
+
+                {(archivos.length > 0 || mostrarTexto) && (
+                  <div className="mt-6">
+                    <p className="px-1 text-[14px] font-semibold text-tinta-2">Vas a usar</p>
+                    <ul className="mt-2 space-y-2">
+                      {archivos.map((f, i) => {
+                        const tipo = TIPOS[tipoDeArchivo(f) ?? "texto"];
+                        return (
+                          <li
+                            key={`${f.name}-${f.size}`}
+                            className="flex animate-aparecer items-center gap-3 rounded-caja bg-hoja py-2 pl-3 pr-2 shadow-suave"
+                          >
+                            <ChipTipo {...tipo} />
+                            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-tinta">{f.name}</span>
+                            <span className="shrink-0 text-[13px] text-gris">{peso(f.size)}</span>
+                            <BotonQuitar
+                              etiqueta={`Quitar ${f.name}`}
+                              onClick={() => setArchivos((a) => a.filter((_, j) => j !== i))}
+                            />
+                          </li>
+                        );
+                      })}
+                      {mostrarTexto && (
+                        <li className="flex animate-aparecer items-center gap-3 rounded-caja bg-hoja py-2 pl-3 pr-2 shadow-suave">
+                          <ChipTipo {...TIPOS.texto} />
+                          <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-tinta">Texto pegado</span>
+                          <span className="shrink-0 text-[13px] text-gris">{contarPalabras(texto)} palabras</span>
+                          <BotonQuitar etiqueta="Quitar el texto pegado" onClick={() => setTexto("")} />
+                        </li>
+                      )}
+                    </ul>
+                    {(faltaArchivos || faltaVoz) && (
+                      <Aviso tipo="error" className="mt-3">
+                        {faltaArchivos
+                          ? "Este servidor todavía no puede recibir archivos. Por ahora pega el texto de la clase."
+                          : "Este servidor todavía no puede transcribir grabaciones. Por ahora sube PDF, fotos o pega el texto."}
+                      </Aviso>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {paso === 3 && (
+              <div className="grid gap-5 md:grid-cols-2">
+            <Campo
+                  etiqueta="Fecha del examen"
+                  ayuda={
+                    <p
+                      id={idAyudaFecha}
+                      className={cx(
+                        "mt-1.5 min-h-[18px] text-[13px] leading-[18px]",
+                        dias !== null && dias < 1 ? "text-coral-oscuro" : "text-gris-2",
+                      )}
+                    >
+                      {dias === null
+                        ? ""
+                        : dias < 1
+                          ? "Elige una fecha desde mañana."
+                          : `${dias === 1 ? "Falta 1 día" : `Faltan ${dias} días`} · ${fechaLegible(fechaExamen)}`}
+                    </p>
+                  }
+                >
+                  <input
+                    type="date"
+                    value={fechaExamen}
+                    min={manana || undefined}
+                    onChange={(e) => setFechaElegida(e.target.value)}
+                    aria-describedby={idAyudaFecha}
+                    className={CAMPO}
+                  />
+                </Campo>
             <Segmentado
-              etiqueta="¿Cuándo prefieres repasar?"
-              opciones={[
-                { valor: "manana", texto: "Mañana" },
-                { valor: "tarde", texto: "Tarde" },
-                { valor: "noche", texto: "Noche" },
-              ]}
-              valor={franja}
-              onCambio={setFranja}
-            />
-            <Segmentado
-              etiqueta="Sesiones de repaso de"
-              opciones={[20, 30, 45].map((m) => ({ valor: m, texto: `${m} min` }))}
-              valor={minutos}
-              onCambio={setMinutos}
-            />
+                  etiqueta="¿Cuándo prefieres repasar?"
+                  opciones={[
+                    { valor: "manana", texto: "Mañana" },
+                    { valor: "tarde", texto: "Tarde" },
+                    { valor: "noche", texto: "Noche" },
+                  ]}
+                  valor={franja}
+                  onCambio={setFranja}
+                />
+                <Segmentado
+                  etiqueta="Sesiones de repaso de"
+                  opciones={[20, 30, 45].map((m) => ({ valor: m, texto: `${m} min` }))}
+                  valor={minutos}
+                  onCambio={setMinutos}
+                />
+                <div className="rounded-caja bg-hoja/80 p-4 text-[14px] leading-6 text-tinta-2 md:col-span-2">
+                  <p className="font-semibold text-tinta">Vas a preparar</p>
+                  <p>
+                    {curso.trim() || "Tu clase"} · {NIVELES.find((n) => n.id === nivel)?.titulo ?? ""} ·{" "}
+                    {archivos.length + (textoValido ? 1 : 0)} {archivos.length + (textoValido ? 1 : 0) === 1 ? "archivo" : "archivos"}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {estado && !estado.claude && (
@@ -879,15 +1056,36 @@ export function NuevaClase() {
             </Aviso>
           )}
 
-          <Boton tamano="lg" onClick={enviar} disabled={enviando || grabando} className="mt-7 w-full">
-            {enviando ? "Preparando…" : "Preparar mi repaso"} <Icono nombre="flecha" />
-          </Boton>
-          <p className="mt-3 text-center text-[14px] leading-snug text-gris">
-            {grabando
-              ? "Primero termina la grabación: así tu equipo la recibe completa."
-              : "Tarda unos minutos. No cierres esta pestaña mientras tu equipo trabaja."}
-          </p>
-        </Tarjeta>
+          {!puedeSeguir && paso !== 1 && paso !== 3 && (
+            <p className="mt-4 text-[13.5px] text-gris" aria-live="polite">
+              {motivo}
+            </p>
+          )}
+
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
+            {paso > 0 ? (
+              <Boton variante="fantasma" tamano="lg" onClick={() => irA(paso - 1)} disabled={grabando || enviando}>
+                <Icono nombre="flecha" className="rotate-180" /> Atrás
+              </Boton>
+            ) : (
+              <span />
+            )}
+            {paso < PASOS_FORM.length - 1 ? (
+              <Boton tamano="lg" onClick={() => irA(paso + 1)} disabled={!puedeSeguir} className="bg-petroleo! hover:bg-petroleo-oscuro!">
+                Continuar <Icono nombre="flecha" />
+              </Boton>
+            ) : (
+              <Boton tamano="lg" onClick={enviar} disabled={enviando || grabando} className="bg-petroleo! hover:bg-petroleo-oscuro!">
+                {enviando ? "Preparando…" : "Preparar mi repaso"} <Icono nombre="flecha" />
+              </Boton>
+            )}
+          </div>
+          {paso === PASOS_FORM.length - 1 && (
+            <p className="mt-3 text-[14px] leading-snug text-gris">
+              Tarda unos minutos. No cierres esta pestaña mientras tu equipo trabaja.
+            </p>
+          )}
+        </div>
       </div>
     </Marco>
   );
