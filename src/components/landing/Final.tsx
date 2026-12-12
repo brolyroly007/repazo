@@ -61,11 +61,11 @@ export function Cierre() {
       {/* Fondo: bloque mostaza con números de clase a la izquierda y foto a la derecha */}
       <div aria-hidden className="absolute inset-0 grid grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)]">
         <div className="relative overflow-hidden bg-mostaza">
-          <p className="absolute top-2 left-0 flex gap-6 pl-4 font-mono text-[12px] text-tinta/50">
-            {["01", "02", "03", "04", "05", "06", "07"].map((n) => (
-              <span key={n}>{n}</span>
+          <ul className="absolute top-8 left-6 hidden space-y-2 sm:block font-mono text-[13px] text-tinta/60 sm:left-10 sm:text-[14px]">
+            {["vie 11 · repaso", "sáb 12 · repaso", "dom 13 · repaso", "mar 15 · reevaluación", "jue 17 · examen"].map((d) => (
+              <li key={d}>{d}</li>
             ))}
-          </p>
+          </ul>
           <p className="absolute -bottom-10 -left-6 font-lectura text-[260px] leading-none text-tinta/10">17</p>
         </div>
         <div className="relative">
@@ -103,7 +103,7 @@ const COLUMNAS = [
     titulo: "Repazo",
     enlaces: [
       { t: "Cómo funciona", h: "#como-funciona" },
-      { t: "Antes del examen", h: "#ciclo" },
+      { t: "Los pasos", h: "#ciclo" },
       { t: "El equipo", h: "#equipo" },
       { t: "Funciones", h: "#funciones" },
     ],

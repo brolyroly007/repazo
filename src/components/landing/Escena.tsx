@@ -69,7 +69,7 @@ function Apuntes() {
           </ul>
         </div>
       ))}
-      <div className="rounded-lg bg-mostaza-suave px-3 py-2">
+      <div className="rounded-lg bg-mostaza-suave px-3 py-2 sm:mr-[70px] lg:mr-[96px]">
         <p className="text-[12px] font-semibold text-mostaza-oscuro">Para recordar</p>
         <p className="text-[12px] leading-[1.5] text-tinta-2">
           Moverse sobre la curva vs. desplazarla: el profesor dijo que entra en el parcial.
@@ -160,7 +160,7 @@ function Collage() {
         <Image src="/video/aula.webp" alt="" fill sizes="420px" className="object-cover object-[20%_60%]" />
       </div>
       <p className="absolute right-[-2%] bottom-[-2%] font-lectura text-[180px] leading-none text-[rgb(30_26_22/0.07)]">
-        T6
+        17
       </p>
     </div>
   );
@@ -169,7 +169,7 @@ function Collage() {
 /** La grabación de la clase, encima del borde de la ventana (como una videollamada). */
 function Grabacion() {
   return (
-    <div className="absolute right-[-18px] bottom-[64px] w-[150px] overflow-hidden rounded-[16px] border-[4px] border-tinta bg-tinta shadow-alta sm:right-[-34px] sm:w-[170px]">
+    <div className="absolute right-[-12px] bottom-[-34px] hidden w-[120px] sm:block overflow-hidden rounded-[16px] border-[4px] border-tinta bg-tinta shadow-alta sm:right-[-44px] sm:w-[150px] lg:right-[-64px] lg:bottom-[-40px] lg:w-[168px]">
       <div className="relative aspect-[3/4]">
         <Image src="/video/aula.webp" alt="" fill sizes="170px" className="object-cover object-[18%_55%]" />
         <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-tinta/75 px-2 py-0.5 text-[10.5px] font-medium text-hoja">
@@ -238,7 +238,7 @@ export function Escena() {
       </section>
 
       {/* Columna de la ventana: fija mientras se baja por el hero y la parte siguiente */}
-      <div className="relative pb-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pb-[14vh]">
+      <div className="relative pb-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pb-[10vh]">
         <div className="relative h-[620px] overflow-x-clip sm:h-[680px] lg:absolute lg:overflow-visible lg:inset-x-[-40px] lg:top-[70px] lg:h-[720px]">
           <Collage />
         </div>
@@ -255,7 +255,7 @@ export function Escena() {
       <section
         id="como-funciona"
         aria-label="Cómo funciona"
-        className="relative scroll-mt-24 pt-10 pb-20 lg:col-start-1 lg:row-start-2 lg:flex lg:min-h-[130svh] lg:flex-col lg:justify-center lg:pt-0 lg:pb-[14vh]"
+        className="relative scroll-mt-24 pt-10 pb-20 lg:col-start-1 lg:row-start-2 lg:flex lg:min-h-[115svh] lg:flex-col lg:justify-center lg:pt-0 lg:pb-[10vh]"
       >
         <h2 className={cx(SERIFA, "text-[36px] leading-[1.08] sm:text-[44px] xl:text-[52px]")}>
           Tú escuchas la clase.

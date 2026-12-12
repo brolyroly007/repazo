@@ -29,7 +29,7 @@
 /* Fila del equipo: corre hacia la izquierda con el desplazamiento, solo en pantallas anchas. */
 @media (min-width: 1024px) {
   .l-carril {
-    transform: translateX(calc((var(--p, 0) - 0.15) * -62%));
+    transform: translateX(calc(var(--p, 0) * var(--recorrido, 0px) * -1));
     will-change: transform;
   }
 }

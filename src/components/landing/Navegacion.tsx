@@ -8,8 +8,9 @@ import { Pildora } from "./piezas";
 
 const ENLACES = [
   { href: "#como-funciona", texto: "Cómo funciona" },
-  { href: "#ciclo", texto: "Antes del examen" },
+  { href: "#ciclo", texto: "Los pasos" },
   { href: "#equipo", texto: "El equipo" },
+  { href: "#funciones", texto: "Funciones" },
   { href: "#preguntas", texto: "Preguntas" },
 ];
 

@@ -11,10 +11,22 @@ import { Antetitulo, CONTENEDOR, FilaTitulo, Pildora, SERIFA, Ventana } from "./
  */
 
 const { temasFlojos } = PRUEBA.confirmado;
-const { temas, examen } = PRUEBA.porConfirmar;
+const { temas, examen, sesiones } = PRUEBA.porConfirmar;
 
 function Panel({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cx("relative mt-8 h-[340px] overflow-hidden rounded-[6px] sm:h-[420px] lg:h-[460px]", className)}>{children}</div>;
+}
+
+/** Retrato del agente que hace esa parte, como una foto pegada en el panel. */
+function Agente({ id, nombre, className }: { id: string; nombre: string; className?: string }) {
+  return (
+    <figure className={cx("absolute overflow-hidden rounded-[14px] border-[3px] border-white shadow-alta", className)}>
+      <div className="relative aspect-square w-full">
+        <Image src={`/agentes/${id}.webp`} alt="" fill sizes="180px" className="object-cover" />
+      </div>
+      <figcaption className="bg-white px-2.5 py-1.5 text-[12px] font-semibold text-tinta">{nombre}</figcaption>
+    </figure>
+  );
 }
 
 function Foto({ src, posicion }: { src: string; posicion: string }) {
@@ -28,7 +40,8 @@ function PanelGrabar() {
       <div className="absolute inset-y-0 left-0 w-full sm:w-[66%]">
         <Foto src="/video/aula.webp" posicion="50% 40%" />
       </div>
-      <div className="absolute inset-y-0 right-0 hidden w-[34%] bg-petroleo sm:block" />
+      <div className="absolute inset-y-0 right-0 hidden w-[34%] bg-coral sm:block" />
+      <Agente id="transcriptor" nombre="Transcriptor" className="top-[12%] right-[9%] hidden w-[150px] rotate-[2deg] sm:block lg:w-[170px]" />
       <Ventana className="absolute top-[10%] left-[5%] w-[min(380px,80%)]">
         <div className="px-5 pb-6">
           <p className={cx(SERIFA, "text-[22px]")}>Clase virtual</p>
@@ -57,20 +70,22 @@ function PanelArchivos() {
     { ext: "DOCX", color: "#1F5A8C", fondo: "#DCEAFA" },
   ];
   return (
-    <Panel className="bg-papel-2">
-      <p aria-hidden className="absolute -left-4 -bottom-16 font-lectura text-[300px] leading-none text-[rgb(30_26_22/0.05)]">
-        Aa
-      </p>
+    <Panel className="bg-cielo-suave">
+      <Agente id="lector" nombre="Lector" className="top-[10%] left-[6%] hidden w-[150px] -rotate-[2deg] sm:block lg:w-[170px]" />
       <div className="absolute inset-0 flex items-center justify-center gap-4 sm:gap-7">
         {archivos.map((a) => (
-          <div key={a.ext} className="grid size-[92px] place-items-center rounded-[20px] bg-white shadow-flotante sm:size-[120px]">
-            <span className="grid h-[52px] w-[42px] place-items-end justify-center rounded-[6px] pb-1.5 text-[12px] font-extrabold sm:h-[64px] sm:w-[52px] sm:text-[13px]" style={{ background: a.fondo, color: a.color }}>
-              {a.ext}
-            </span>
+          <div key={a.ext} className="grid size-[96px] place-items-center rounded-[22px] bg-white shadow-flotante sm:size-[128px]">
+            <svg viewBox="0 0 48 58" className="h-[56px] w-[46px] sm:h-[70px] sm:w-[58px]" aria-hidden>
+              <path d="M6 2h26l14 14v38a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill={a.fondo} />
+              <path d="M32 2v11a3 3 0 0 0 3 3h11" fill="none" stroke={a.color} strokeOpacity="0.35" strokeWidth="2" />
+              <text x="24.5" y="44" textAnchor="middle" fontSize="11" fontWeight="800" fill={a.color} fontFamily="var(--fuente-texto)">
+                {a.ext}
+              </text>
+            </svg>
           </div>
         ))}
       </div>
-      <p className="absolute inset-x-0 bottom-[10%] text-center text-[13px] text-tinta-2">+ fotos de la pizarra y texto</p>
+      <p className="absolute inset-x-0 bottom-[10%] text-center text-[13px] text-cielo-oscuro">+ fotos de la pizarra y texto</p>
     </Panel>
   );
 }
@@ -120,8 +135,9 @@ function PanelSinCuenta() {
 function PanelLlevar() {
   return (
     <div className="mt-8 grid gap-3 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)]">
-      <Panel className="mt-0 bg-cielo-suave">
-        <div className="absolute inset-x-[10%] top-[16%] space-y-3">
+      <Panel className="mt-0 bg-mostaza-suave">
+        <Agente id="redactor" nombre="Redactor" className="right-[9%] bottom-[7%] hidden w-[110px] rotate-[3deg] sm:block lg:w-[124px]" />
+        <div className="absolute inset-x-[10%] top-[10%] space-y-3">
           {[
             { t: "Apuntes en Word", e: ".docx", c: "#1F5A8C" },
             { t: "Diapositivas", e: ".pptx", c: "#8A5A00" },
@@ -137,8 +153,7 @@ function PanelLlevar() {
           ))}
         </div>
       </Panel>
-      <Panel className="mt-0">
-        <Foto src="/video/repaso.webp" posicion="20% 50%" />
+      <Panel className="mt-0 bg-[linear-gradient(135deg,#0f4541_0%,#17635d_38%,#4fa67a_70%,#e5a436_100%)]">
         <div className="absolute inset-x-0 top-0 flex h-10 items-center justify-end gap-4 bg-tinta/60 px-5 text-[13px] text-hoja backdrop-blur-sm">
           <Icono nombre="calendario" tamano={14} />
           <span>vie 11 · 6:55 p. m.</span>
@@ -146,7 +161,7 @@ function PanelLlevar() {
         <div className="absolute top-[24%] left-1/2 flex w-[min(440px,88%)] -translate-x-1/2 items-center gap-4 rounded-[18px] bg-white p-4 shadow-alta">
           <span className="h-11 w-1 rounded-full bg-rosa" />
           <span className="flex-1">
-            <span className="block text-[15px] font-medium text-tinta">Repaso · {temas[1].nombre}</span>
+            <span className="block text-[15px] font-medium text-tinta">Repaso · {sesiones[0]}</span>
             <span className="text-[13px] text-gris">7:00 – 7:30 p. m.</span>
           </span>
           <span className="hidden rounded-[10px] bg-papel-2 px-3 py-2 text-[13px] font-medium text-tinta sm:block">Abrir</span>
@@ -161,6 +176,7 @@ function PanelReevaluar() {
   const flojos = temas.filter((t) => t.simulacro === 0);
   return (
     <Panel className="bg-salvia-suave">
+      <Agente id="corrector" nombre="Corrector" className="right-[6%] bottom-[10%] hidden w-[150px] rotate-[2deg] md:block lg:w-[170px]" />
       <div className="absolute inset-x-[6%] top-[14%] mx-auto max-w-[620px] rounded-[16px] bg-white p-6 shadow-alta sm:p-8">
         <p className={cx(SERIFA, "text-[22px] sm:text-[26px]")}>Reevaluación</p>
         <p className="mt-1 text-[13px] text-gris">Preguntas nuevas solo de tus {temasFlojos} temas flojos</p>

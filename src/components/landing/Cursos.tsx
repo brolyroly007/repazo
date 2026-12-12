@@ -53,10 +53,7 @@ export function Cursos() {
           {[...CURSOS, ...CURSOS].map((c, i) => (
             <li
               key={i}
-              className={cx(
-                "grid h-[84px] shrink-0 place-items-center rounded-[14px] bg-white px-7 shadow-suave",
-                i % 3 === 1 ? "h-[96px]" : "",
-              )}
+              className="grid h-[84px] shrink-0 place-items-center rounded-[14px] bg-white px-7 shadow-suave"
             >
               <span className={cx(SERIFA, "text-[22px] whitespace-nowrap")}>{c}</span>
             </li>

@@ -49,7 +49,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="es"
       className={`${display.variable} ${texto.variable} ${lectura.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col text-[16px] leading-relaxed">{children}</body>
+      {/* suppressHydrationWarning: algunas extensiones del navegador agregan atributos al <body>. */}
+      <body suppressHydrationWarning className="min-h-full flex flex-col text-[16px] leading-relaxed">{children}</body>
     </html>
   );
 }

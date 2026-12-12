@@ -16,11 +16,23 @@ import { useAvances } from "./progreso";
 const { temas, sesiones, examen } = PRUEBA.porConfirmar;
 const { hora, minutosSesion, reevaluacion } = PRUEBA.confirmado;
 
-function Tarjeta({ foto, posicion, children }: { foto: string; posicion: string; children: ReactNode }) {
+/** Tarjeta de un paso: la foto de la clase o, si no, el color del agente de ese paso con una cuadrícula suave. */
+function Tarjeta({ foto, posicion, color, children }: { foto?: string; posicion?: string; color?: string; children: ReactNode }) {
   return (
-    <div className="relative mt-6 aspect-[4/3.4] overflow-hidden rounded-[6px] sm:aspect-[4/3]">
-      <Image src={foto} alt="" fill sizes="(min-width: 1024px) 600px, 100vw" className="object-cover" style={{ objectPosition: posicion }} />
-      <div className="absolute inset-0 bg-[rgb(251_247_239/0.12)]" />
+    <div
+      className="relative mt-6 aspect-[4/3.4] overflow-hidden rounded-[6px] sm:aspect-[4/3]"
+      style={
+        color
+          ? {
+              backgroundColor: color,
+              backgroundImage:
+                "linear-gradient(rgb(255 255 255/0.09) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255/0.09) 1px, transparent 1px)",
+              backgroundSize: "28px 28px",
+            }
+          : undefined
+      }
+    >
+      {foto && <Image src={foto} alt="" fill sizes="(min-width: 1024px) 600px, 100vw" className="object-cover" style={{ objectPosition: posicion }} />}
       {children}
     </div>
   );
@@ -64,7 +76,7 @@ function VentanaTemas() {
 function VentanaSimulacro() {
   const opciones = ["Baja el precio y sube la cantidad", "Suben el precio y la cantidad", "Baja la cantidad, el precio no cambia"];
   return (
-    <Ventana grises className="absolute top-[7%] right-[-1px] bottom-[-6%] left-[30%] rounded-r-none rounded-b-none">
+    <Ventana grises className="absolute top-[7%] right-[-1px] bottom-[-6%] left-[7%] rounded-r-none rounded-b-none sm:left-[30%]">
       <div className="px-5 pt-1">
         <p className="text-[11.5px] font-semibold text-pizarra">Simulacro · Pregunta 6 de 10</p>
         <p className="mt-2 text-[14px] leading-[1.45] font-medium text-tinta">
@@ -90,7 +102,7 @@ function VentanaSimulacro() {
 
 function Retrato({ id, className }: { id: string; className?: string }) {
   return (
-    <div className={cx("absolute overflow-hidden rounded-[12px] border-[3px] border-white shadow-alta", className)}>
+    <div className={cx("absolute hidden overflow-hidden rounded-[12px] border-[3px] border-white shadow-alta sm:block", className)}>
       <Image src={`/agentes/${id}.webp`} alt="" fill sizes="140px" className="object-cover" />
     </div>
   );
@@ -103,9 +115,9 @@ function VentanaPlan() {
     { dia: examen.dia, texto: "Examen", tipo: "examen" as const },
   ];
   return (
-    <Ventana grises className="absolute top-[7%] right-0 bottom-[-6%] left-[7%] rounded-r-none rounded-b-none">
-      <div className="px-6 pt-1">
-        <p className={cx(SERIFA, "text-[22px] leading-tight sm:text-[26px]")}>Tu plan hasta el examen</p>
+    <Ventana grises className="absolute top-[7%] right-[-1px] bottom-[-6%] left-[7%] rounded-r-none rounded-b-none sm:left-[30%]">
+      <div className="px-5 pt-1">
+        <p className={cx(SERIFA, "text-[20px] leading-tight sm:text-[24px]")}>Tu plan hasta el examen</p>
         <ul className="mt-4 space-y-1.5">
           {filas.map((f) => (
             <li key={f.dia + f.texto} className="flex items-center gap-3 text-[12.5px]">
@@ -159,7 +171,7 @@ const PASOS = [
     texto:
       "El Examinador te toma preguntas como las del examen y el Corrector te dice, tema por tema, qué ya dominas y qué te falta.",
     tarjeta: (
-      <Tarjeta foto="/video/repaso.webp" posicion="62% 40%">
+      <Tarjeta color="#46617D">
         <Retrato id="examinador" className="top-[10%] left-[5%] h-[34%] w-[22%]" />
         <Retrato id="corrector" className="top-[47%] left-[5%] h-[34%] w-[22%]" />
         <VentanaSimulacro />
@@ -171,7 +183,8 @@ const PASOS = [
     titulo: "Un plan solo con lo que te falta",
     texto: `El Planificador agenda sesiones de ${minutosSesion} minutos a las ${hora} solo para tus temas flojos, y una reevaluación antes del examen para medir si mejoraste.`,
     tarjeta: (
-      <Tarjeta foto="/video/repaso.webp" posicion="8% 70%">
+      <Tarjeta color="#E0699A">
+        <Retrato id="planificador" className="top-[10%] left-[5%] h-[34%] w-[22%]" />
         <VentanaPlan />
       </Tarjeta>
     ),
