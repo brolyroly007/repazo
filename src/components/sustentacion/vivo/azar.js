@@ -1,5 +1,5 @@
 // Números al azar repetibles: con la misma semilla sale la misma actuación (sirve para las pruebas). Los usan la
-// «vida» del jurado (vida.js) y el «enojo» del jurado grosero (enojo.js).
+// movimientos del Examinador (vida.js).
 export function azarDe(semilla) {
   let a = semilla >>> 0;
   return () => {

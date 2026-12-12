@@ -1,4 +1,4 @@
-// Dibuja al jurado «vivo» en un lienzo: la misma foto 3D, pero con la cabeza que gira, asiente y se ladea, los ojos
+// Dibuja al Examinador «vivo» en un lienzo: la misma foto 3D, pero con la cabeza que gira, asiente y se ladea, los ojos
 // que se corren, el pelo que cuelga y se balancea y el cuerpo que respira. No hay video ni se renderiza nada en el
 // servidor: son tres imágenes y una cuenta por punto que hace la tarjeta gráfica del propio equipo (WebGL, lo trae
 // cualquier navegador).
@@ -15,7 +15,7 @@
 // cerca de la cámara (la nariz) se corre más que uno que está más lejos (las orejas), y eso es lo que se ve como un
 // giro. Al final lleva un grano finísimo que cambia, como el de una cámara de verdad: sin él, el fondo quieto delata
 // que es una foto.
-// Las imágenes salen de D:\_claude-tmp\jurado-3d\vida_mapas.py y capas.py.
+// Las imágenes están en public/examinador (foto, fondo, persona recortada, mapa y capas de cada gesto).
 
 const VERTICES = `
 attribute vec2 aP;
@@ -139,7 +139,7 @@ function textura(gl, fuente, lista) {
 
 // Crea el dibujante sobre `lienzo`. Devuelve una promesa: se cumple cuando ya puede dibujar (persona, fondo, mapa y
 // parpadeo cargados); las demás capas llegan después y se usan desde que están. Falla si no hay WebGL.
-//   base    : '/jurado/carmen-rojas'
+//   base    : '/examinador/lucia-paredes'
 //   datos   : { pivote, metros, rangoZ, capas: { nombre: [x0, y0, x1, y1] } }
 //   miradas : { abajoIzq: 'mira1', … } las miradas a otro lado que se van a usar (cada una es una capa más)
 //   extras  : otras capas a traer de entrada (bocas, cejas arriba, sonrisa)

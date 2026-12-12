@@ -1,4 +1,4 @@
-// La «vida» del jurado: a partir del reloj y de lo que pasa en la sala (habla, escucha, piensa) dice, cuadro a
+// La «vida» del Examinador: a partir del reloj y de lo que pasa en la sustentación (habla, escucha, piensa) dice, cuadro a
 // cuadro, cómo está la cabeza, hacia dónde miran los ojos, si parpadea y si sube las cejas. No dibuja nada: devuelve
 // números que después usa caraViva.js. Va aparte para poder probarlo sin navegador.
 //
@@ -12,7 +12,7 @@
 //   · el pelo suelto llega un instante después que la cabeza y cuelga (no gira como un casco); los hombros acompañan;
 //   · cuando termina de preguntar, a veces sonríe apenas;
 //   · respira.
-// Y reacciona a lo que pasa en la sala (`gesto()`, desde gestos.js), en el momento justo:
+// Y reacciona a lo que pasa en la sustentación (`gesto()`), en el momento justo:
 //   · lo que OYE (oido.js): asiente en las pausas de quien responde, sobre todo si su tono baja, y parpadea ahí; cuando
 //     termina de responder se pone a pensar (aparta la mirada, a veces aprieta los labios) y vuelve a mirarte al
 //     empezar a hablar; si sigues hablando, vuelve a escucharte;
@@ -80,7 +80,7 @@ export function crearVida({ semilla = 7, miradas = Object.keys(MIRADAS) } = {}) 
     boca: new Array(BOCAS).fill(0), bocaAntes: 0, callado: 9, sigAcento: 0,
     oyendo: 0, sigAsentir: entre(2.5, 5),
     modoAntes: '', aire: azar() * 6,
-    // lo que llega de afuera (gestos.js), cada uno con su momento
+    // lo que llega de afuera (`gesto()`), cada uno con su momento
     pendientes: [], ultCue: -99, ultNod: -99, ultDicho: -99, prioDicho: 0,
     piensaCue: null,                                 // pensando antes de responder: { desde, hasta }
     piensaAprieta: false,
@@ -122,7 +122,7 @@ export function crearVida({ semilla = 7, miradas = Object.keys(MIRADAS) } = {}) 
   const sostener = (capa, dura) => { st.capaHasta[capa] = Math.max(st.capaHasta[capa], st.t + dura); };
   const lado = () => (azar() < 0.5 ? -1 : 1);
 
-  // Lo que llega de la sala. Los de lo que oye valen mientras escucha; los de lo que dice, mientras habla (si la voz
+  // Lo que llega de la sustentación. Los de lo que oye valen mientras escucha; los de lo que dice, mientras habla (si la voz
   // se cortó antes de esa palabra, ya no). Varios seguidos no se amontonan: dentro de 1,1 s solo pasa uno más fuerte.
   const PRIORIDAD = { niega: 3, duda: 3, sorpresa: 3, evalua: 2, afirma: 2, contraste: 2, escruta: 1, enfasis: 1 };
   function aplicar(g, modo, ceno) {
@@ -237,7 +237,7 @@ export function crearVida({ semilla = 7, miradas = Object.keys(MIRADAS) } = {}) 
       st.sigPostura = t + (habla ? entre(1.6, 3.4) : entre(3.2, 7.2));
       quiza(t, 0.3, habla);                         // al acomodarse suele parpadear
     }
-    // el carácter cambia la postura de fondo: serio = mentón abajo; grosero = mentón arriba y cabeza ladeada
+    // el carácter cambia la postura de fondo: serio = mentón abajo; exigente = mentón arriba y cabeza ladeada
     const fondoCab = ceno >= 2 ? -1.3 : ceno >= 1 ? 1.2 : 0;
     const fondoLad = ceno >= 2 ? 1.5 : 0;
     resorte(st.lento.giro, st.postura.giro, 2.6, dt);
@@ -428,7 +428,7 @@ export function crearVida({ semilla = 7, miradas = Object.keys(MIRADAS) } = {}) 
       }
       return sal;
     },
-    // Un gesto de la sala (gestos.js): { tipo, retraso (s: dentro de cuánto), …datos }. 'cancelar' descarta los de lo
+    // Un gesto de la sustentación: { tipo, retraso (s: dentro de cuánto), …datos }. 'cancelar' descarta los de lo
     // que iba a decir (se cortó la voz) que todavía no pasaron.
     gesto(g) {
       if (!g || typeof g.tipo !== 'string') return;

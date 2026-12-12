@@ -25,13 +25,19 @@ Repazo hace ese trabajo por ti: te mide, te dice qué te falta y te da un plan c
 
 1. **Sube tu clase.** Graba la clase virtual (pantalla y audio) o la presencial (micrófono), sube la
    grabación, un PDF, las diapositivas o fotos de la pizarra, o pega el texto. Pon la fecha del examen.
-2. **Revisa tu material.** Resumen de una página, apuntes por tema y diapositivas listas
-   (se descargan en Word y PowerPoint).
+2. **Revisa tu material.** Resumen de una página, apuntes por tema, diapositivas (se descargan en
+   Word y PowerPoint) y una **infografía** de toda la clase en una hoja, que se descarga en PDF.
 3. **Rinde el simulacro.** Con tiempo, con preguntas de opción múltiple y abiertas, cada una de un tema.
+   Con el **modo oral**, el Examinador te lee cada pregunta en voz alta y respondes hablando.
 4. **Mira tu diagnóstico.** Tu nota, cuánto dominas cada tema y qué te conviene repasar.
 5. **Sigue tu plan.** Sesiones cortas solo de tus temas flojos, en tu Google Calendar (o en un
    archivo para cualquier calendario). En la fecha indicada haces la reevaluación: Repazo compara
    el antes y el después y, si algo sigue flojo, te agenda un refuerzo.
+6. **Sustenta tu clase.** Expón tus diapositivas ante un examinador en 3D que te habla y te escucha.
+   Eliges el nivel: **básico** (te pide definir y explicar), **intermedio** (relacionar y aplicar a
+   un caso) o **avanzado** (repregunta y pone contraejemplos, como un jurado de tesis). Mientras te
+   pregunta, la diapositiva salta a la que corresponde; al final te da una nota sobre 20, pregunta
+   por pregunta, con lo que explicaste bien y lo que te falta reforzar.
 
 No necesitas cuenta: tus clases se guardan en tu navegador. Para verlo en un minuto, pulsa
 **«Probar con una clase de ejemplo»** en la app (`/app`, el botón «Empezar» de la landing).
@@ -47,7 +53,7 @@ el servicio vive en `/app` (nueva clase y tus clases) y en `/clase/[id]` (el esp
 | **Transcriptor** | Convierte la grabación en texto con marcas de tiempo. | Deepgram nova-3 |
 | **Lector** | Lee PDF, diapositivas, documentos de Word y fotos de la pizarra. | Claude (visión y documentos) |
 | **Redactor** | Escribe el resumen, los apuntes por tema y las diapositivas; en el repaso, explica de otra forma lo que no quedó claro. | Claude |
-| **Examinador** | Arma el simulacro, las preguntas de práctica y la reevaluación (solo de los temas flojos y distintas a las del simulacro). | Claude |
+| **Examinador** | Arma el simulacro, las preguntas de práctica y la reevaluación (solo de los temas flojos y distintas a las del simulacro). En la sustentación oral pregunta según el nivel elegido y califica lo que respondiste. | Claude |
 | **Corrector** | Corrige las respuestas, también las abiertas, y calcula cuánto dominas cada tema. | Claude |
 | **Planificador** | Revisa tus horas ocupadas y agenda las sesiones y la reevaluación antes del examen. | Claude con herramientas: `ver_agenda`, `agendar_sesion`, `agendar_reevaluacion` (Google Calendar) |
 
@@ -175,19 +181,21 @@ evento por evento. La app (`/app`) avisa qué falta configurar.
 - No hay cuentas: tus clases, notas y planes se guardan en tu navegador.
 - Para preparar tu material, el texto de la clase pasa por Claude y el audio por Deepgram.
 - Los archivos que subes se guardan solo mientras se procesan y luego se borran.
+- El modo oral y la sustentación usan la voz y el dictado de tu navegador. En Chrome y Edge el
+  dictado pasa por el servicio de voz del navegador; en Firefox puedes escribir tus respuestas.
 - El permiso de Google Calendar se queda en tu navegador y vence solo. Repazo solo consulta tus horas
   ocupadas y crea sus propios eventos de repaso.
 
 ## Con qué está hecho
 
 Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Claude (Anthropic SDK) · Deepgram ·
-Vercel Blob · Google Calendar API · Zod · pptxgenjs · docx
+Vercel Blob · Google Calendar API · Zod · pptxgenjs · docx · Web Speech API · WebGL
 
 ```
 src/app/api/agentes/   una ruta por agente
 src/lib/servidor/      Claude, Deepgram, instrucciones de cada agente, calendario y límites
 src/lib/cliente/       el ciclo, el guardado en el navegador, la grabación y las descargas
-src/components/        las pantallas
+src/components/        las pantallas (landing/, espacio/ de cada clase, sustentacion/)
 deska-panel/           el panel para Deska
 ```
 
@@ -195,5 +203,8 @@ deska-panel/           el panel para Deska
 
 - Los retratos de los siete agentes (`public/agentes/`) y los dos videos de `public/video/` se
   generaron con IA para Repazo. La landing usa sus cuadros fijos (`.webp`) como fotos de fondo.
+- Los tres examinadores de la sustentación (`public/examinador/`) son retratos renderizados en 3D
+  con Blender (malla base CC0 «Human Base Meshes» de Blender Studio), con capas para la boca, los
+  ojos y las cejas, y un mapa de profundidad para mover la cabeza en el navegador con WebGL.
 - Las ilustraciones de las opciones y de los vacíos están dibujadas en SVG dentro del código.
-- Tipografías: Bricolage Grotesque, Figtree y Literata (Google Fonts, licencia OFL).
+- Tipografías: Bricolage Grotesque, Figtree, Literata, Roboto Serif e Inter (Google Fonts, licencia OFL).
