@@ -37,9 +37,21 @@ function Numero({ n, claro }: { n: number; claro?: boolean }) {
   );
 }
 
-function Portada({ d, curso, n, temas }: { d: Diapositiva; curso: string; n: number; temas: number }) {
+function Portada({
+  d,
+  curso,
+  n,
+  temas,
+  quieta,
+}: {
+  d: Diapositiva;
+  curso: string;
+  n: number;
+  temas: number;
+  quieta?: boolean;
+}) {
   return (
-    <div className={cx("banda-tinta sobre-oscuro @container relative aspect-video overflow-hidden rounded-[10px] shadow-libro", HOVER)}>
+    <div className={cx("banda-tinta sobre-oscuro @container relative aspect-video overflow-hidden rounded-[10px] shadow-libro", !quieta && HOVER)}>
       <div className="absolute inset-0 flex flex-col justify-end p-[6%]">
         {temas > 0 && (
           // Un punto por tema, en su color: el mismo que lleva la franja de su diapositiva.
@@ -73,12 +85,14 @@ function Interior({
   cierre,
   tema,
   indiceTema,
+  quieta,
 }: {
   d: Diapositiva;
   n: number;
   cierre: boolean;
   tema?: string;
   indiceTema: number;
+  quieta?: boolean;
 }) {
   const c = cierre ? { color: "var(--color-mostaza)", oscuro: "var(--color-mostaza-oscuro)" } : colorTema(indiceTema);
   return (
@@ -86,7 +100,7 @@ function Interior({
       className={cx(
         "@container relative aspect-video overflow-hidden rounded-[10px] shadow-libro",
         cierre ? "bg-mostaza-suave" : "bg-hoja",
-        HOVER,
+        !quieta && HOVER,
       )}
     >
       {!cierre && <span aria-hidden className="absolute inset-y-0 left-0 w-[2.5%]" style={{ background: c.color }} />}
@@ -159,5 +173,27 @@ export function Diapositivas({ clase, className }: { clase: Clase; className?: s
         })}
       </ol>
     </div>
+  );
+}
+
+/** Una sola diapositiva, quieta (la sustentación la muestra en grande). */
+export function UnaDiapositiva({ clase, indice }: { clase: Clase; indice: number }) {
+  const m = clase.material;
+  if (!m || !m.diapositivas[indice]) return null;
+  const temas: Analisis["temas"] = clase.analisis?.temas ?? [];
+  const curso = clase.curso?.trim() || clase.analisis?.curso || "";
+  const total = m.diapositivas.length;
+  const d = m.diapositivas[indice];
+  if (indice === 0) return <Portada d={d} curso={curso} n={1} temas={temas.length} quieta />;
+  const it = temas.findIndex((t) => t.id === d.tema_id);
+  return (
+    <Interior
+      d={d}
+      n={indice + 1}
+      cierre={indice === total - 1 && total > 2}
+      tema={it >= 0 ? temas[it].nombre : undefined}
+      indiceTema={it >= 0 ? it : indice}
+      quieta
+    />
   );
 }

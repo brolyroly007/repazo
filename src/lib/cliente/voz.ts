@@ -64,6 +64,41 @@ export function hablar(texto: string, alTerminar?: () => void): void {
   s.speak(u);
 }
 
+/**
+ * Como `hablar`, pero avisa en qué letra del texto va la voz (evento `boundary` de cada palabra),
+ * para mover la boca del avatar. Algunas voces no mandan ese evento: entonces solo llega el final.
+ */
+export function hablarSiguiendo(
+  texto: string,
+  { alLimite, alTerminar }: { alLimite?: (indice: number) => void; alTerminar?: () => void },
+): void {
+  if (!lecturaDisponible()) {
+    alTerminar?.();
+    return;
+  }
+  const s = window.speechSynthesis;
+  s.cancel();
+  const u = new SpeechSynthesisUtterance(texto);
+  const voz = vozEspanol();
+  if (voz) u.voice = voz;
+  u.lang = voz?.lang ?? "es-PE";
+  u.rate = 1;
+  if (alLimite) u.onboundary = (e) => alLimite(e.charIndex);
+  let hecho = false;
+  const fin = () => {
+    if (hecho) return;
+    hecho = true;
+    alTerminar?.();
+  };
+  u.onend = fin;
+  u.onerror = fin;
+  try {
+    s.speak(u);
+  } catch {
+    fin(); // si el navegador no puede hablar, se sigue con el subtítulo
+  }
+}
+
 export function callar(): void {
   if (lecturaDisponible()) window.speechSynthesis.cancel();
 }

@@ -212,6 +212,44 @@ export const AjusteSchema = z.object({
   mensaje_estudiante: z.string(),
 });
 
+/* ---------- Examinador · sustentación oral ---------- */
+
+export const PreguntaOralSchema = z.object({
+  id: z.string().describe('Identificador: "o1", "o2", "o3"...'),
+  diapositiva: z
+    .number()
+    .int()
+    .describe("Índice (desde 0) de la diapositiva de la que sale la pregunta; nunca la portada (0)"),
+  tema_id: z.string().describe("El id del tema de esa diapositiva"),
+  pregunta: z
+    .string()
+    .describe("La pregunta tal como se dice en voz alta: una o dos frases, sin viñetas, sin comillas raras ni markdown"),
+  que_espera: z.string().describe("Qué debe contener una buena respuesta, en una frase (no se lee en voz alta)"),
+});
+
+export const SustentacionPreguntasSchema = z.object({
+  saludo: z
+    .string()
+    .describe("Saludo hablado de 1 o 2 frases: quién eres y qué vas a hacer. Sin nombre del estudiante"),
+  preguntas: z.array(PreguntaOralSchema).describe("Exactamente 5 preguntas, en el orden de las diapositivas"),
+});
+
+export const SustentacionEvaluacionSchema = z.object({
+  nota20: z.number().describe("Nota de 0 a 20 en escala vigesimal, con a lo más un decimal"),
+  preguntas: z.array(
+    z.object({
+      id: z.string(),
+      veredicto: z.enum(["bien", "a_medias", "falta"]),
+      comentario: z.string().describe("Una o dos frases: qué estuvo bien y qué faltó decir"),
+    }),
+  ),
+  fortalezas: z.array(z.string()).describe("2 o 3 cosas que se explicaron bien, una frase cada una"),
+  reforzar: z.array(z.string()).describe("2 o 3 cosas concretas que hay que reforzar, una frase cada una"),
+  cierre: z
+    .string()
+    .describe("Lo que le dices al terminar, en voz alta: 2 o 3 frases con la nota y el consejo principal"),
+});
+
 export type Decision = z.infer<typeof DecisionSchema>;
 export type Tema = z.infer<typeof TemaSchema>;
 export type Analisis = z.infer<typeof AnalisisSchema>;
@@ -227,3 +265,6 @@ export type CorreccionIA = z.infer<typeof CorreccionIASchema>;
 export type Diagnostico = z.infer<typeof DiagnosticoSchema>;
 export type Repaso = z.infer<typeof RepasoSchema>;
 export type Ajuste = z.infer<typeof AjusteSchema>;
+export type PreguntaOral = z.infer<typeof PreguntaOralSchema>;
+export type SustentacionPreguntas = z.infer<typeof SustentacionPreguntasSchema>;
+export type SustentacionEvaluacion = z.infer<typeof SustentacionEvaluacionSchema>;

@@ -1,0 +1,17 @@
+/* El Examinador en 3D (ver Examinador3D.tsx). */
+.ex-camara { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #1e1a16; isolation: isolate; }
+.ex-foto { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 32%; display: block; user-select: none; }
+.ex-capa { opacity: 0; pointer-events: none; }
+.ex-lienzo { opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+.ex-lienzo.ex-on { opacity: 1; }
+.ex-ojo1 { animation: exOjo1 5.2s linear infinite; }
+.ex-ojo2 { animation: exOjo2 5.2s linear infinite; }
+.ex-habla.ex-b1 { animation: exB1 1.44s step-end infinite; }
+.ex-habla.ex-b2 { animation: exB2 1.44s step-end infinite; }
+.ex-habla.ex-b3 { animation: exB3 1.44s step-end infinite; }
+@keyframes exOjo1 { 0%, 95.9% { opacity: 0; } 96%, 96.9% { opacity: 1; } 97%, 98.4% { opacity: 0; } 98.5%, 99.4% { opacity: 1; } 99.5%, 100% { opacity: 0; } }
+@keyframes exOjo2 { 0%, 96.9% { opacity: 0; } 97%, 98.4% { opacity: 1; } 98.5%, 100% { opacity: 0; } }
+@keyframes exB1 { 0% { opacity: 1; } 8.33% { opacity: 0; } 16.67% { opacity: 1; } 25% { opacity: 0; } 50% { opacity: 1; } 58.33% { opacity: 0; } 66.67% { opacity: 1; } 75% { opacity: 0; } 91.67%, 100% { opacity: 1; } }
+@keyframes exB2 { 0% { opacity: 0; } 8.33% { opacity: 1; } 16.67% { opacity: 0; } 33.33% { opacity: 1; } 41.67% { opacity: 0; } 75% { opacity: 1; } 83.33%, 100% { opacity: 0; } }
+@keyframes exB3 { 0% { opacity: 0; } 41.67% { opacity: 1; } 50% { opacity: 0; } 83.33% { opacity: 1; } 91.67%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ex-capa { animation: none !important; } }

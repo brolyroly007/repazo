@@ -14,6 +14,7 @@ import { Diapositivas } from "./material/Diapositivas";
 import { IndiceTemas, NotaOrquestador } from "./material/IndiceTemas";
 import { Infografia } from "./material/Infografia";
 import { Resumen } from "./material/Resumen";
+import { BotonSustentar, InvitacionSustentar } from "../sustentacion/Sustentacion";
 
 /* Paso 2 · Material: lo que encontró el Orquestador y lo que escribe el Redactor. */
 
@@ -165,7 +166,10 @@ export function PanelMaterial({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =
       ) : pestana === "infografia" ? (
         <Infografia clase={clase} />
       ) : (
-        <Diapositivas clase={clase} />
+        <>
+          <InvitacionSustentar clase={clase} />
+          <Diapositivas clase={clase} />
+        </>
       );
   } else if (estado === "error") {
     contenido = (
@@ -232,7 +236,10 @@ export function PanelMaterial({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =
             onCambio={(id) => setPestana(id as Pestana)}
             className="shadow-[inset_0_1px_2px_rgb(138_90_0/0.10)] max-sm:[&>[role=tab]]:px-2"
           />
-          <Descargas clase={clase} />
+          <div className="flex flex-wrap items-center gap-2">
+            {pestana !== "diapositivas" && <BotonSustentar clase={clase} className="max-sm:hidden" />}
+            <Descargas clase={clase} />
+          </div>
         </div>
 
         {estado === "error" && faltaAlgo && (

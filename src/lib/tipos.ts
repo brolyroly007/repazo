@@ -7,7 +7,9 @@ import type {
   Examen,
   Pregunta,
   Repaso,
+  PreguntaOral,
   ResumenYDiapositivas,
+  SustentacionEvaluacion,
 } from "./esquemas";
 
 /* El equipo de agentes de Repazo. */
@@ -121,6 +123,18 @@ export interface Preferencias {
   minutosSesion: number;
 }
 
+export type NivelOral = "basico" | "intermedio" | "avanzado";
+
+/** Una sustentación oral con el Examinador: sus preguntas, lo que se respondió y la nota. */
+export interface Sustentacion {
+  id: string;
+  nivel: NivelOral;
+  en: string; // ISO
+  preguntas: PreguntaOral[];
+  respuestas: Record<string, string>;
+  evaluacion: SustentacionEvaluacion;
+}
+
 export interface Clase {
   id: string;
   creadaEn: string;
@@ -143,6 +157,7 @@ export interface Clase {
   agenda?: Agenda;
   examenReevaluacion?: Examen;
   ajuste?: Ajuste;
+  sustentaciones?: Sustentacion[];
   pasos: Record<Paso, EstadoPaso>;
   errores: Partial<Record<Paso, string>>;
   actividad: ActividadAgente[];

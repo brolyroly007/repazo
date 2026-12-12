@@ -297,3 +297,78 @@ Cómo trabajar:
 
 Escribe las horas como AAAA-MM-DDTHH:mm en su zona horaria.`;
 }
+
+/* ---------------- Examinador · sustentación oral ---------------- */
+
+export type NivelOral = "basico" | "intermedio" | "avanzado";
+
+const NIVELES_ORALES: Record<NivelOral, { quien: string; como: string; nota: string }> = {
+  basico: {
+    quien: "la Dra. Lucía Paredes, examinadora cálida y paciente",
+    como: "Preguntas para comprobar que entiende lo esencial: que defina con sus palabras, que explique un concepto o que diga por qué algo es importante. Una sola idea por pregunta, sin trampas.",
+    nota: "Valora que la idea central sea correcta aunque falten términos técnicos o el orden no sea perfecto.",
+  },
+  intermedio: {
+    quien: "el Dr. Andrés Salazar, examinador sereno y claro",
+    como: "Preguntas para relacionar y aplicar: que conecte dos ideas de la clase, que aplique un concepto a un caso concreto y breve, que explique una causa y su efecto.",
+    nota: "Exige la idea correcta y la relación bien explicada; descuenta si solo repite definiciones sin aplicarlas.",
+  },
+  avanzado: {
+    quien: "el Dr. Ricardo Torres, examinador exigente, como un jurado de tesis",
+    como: "Preguntas críticas: un contraejemplo, un «¿y si…?» que cambie una condición, una objeción que tenga que defender, o un límite del modelo explicado en clase. Directas, sin pistas.",
+    nota: "Exige precisión, términos correctos y argumentos; una respuesta vaga o memorizada vale poco.",
+  },
+};
+
+export function pedidoSustentacionPreguntas(op: {
+  nivel: NivelOral;
+  titulo: string;
+  curso: string;
+  temas: Tema[];
+  diapositivas: { titulo: string; puntos: string[]; tema_id: string }[];
+}): string {
+  const n = NIVELES_ORALES[op.nivel];
+  const diapos = op.diapositivas
+    .map((d, i) => `[${i}] ${d.titulo}${d.tema_id ? ` (tema ${d.tema_id})` : ""}\n${d.puntos.map((p) => `   - ${p}`).join("\n")}`)
+    .join("\n");
+  return `Hoy haces de Examinador en una SUSTENTACIÓN ORAL: el estudiante expone las diapositivas de su clase «${op.titulo}» (${op.curso}) y tú le haces preguntas en voz alta, como ${n.quien}.
+
+Temas de la clase:
+${listaTemas(op.temas)}
+
+Diapositivas que está mostrando (índice entre corchetes):
+${diapos}
+
+Nivel: ${op.nivel}. ${n.como}
+
+Escribe:
+- saludo: 1 o 2 frases para abrir la sustentación (te presentas por tu nombre y dices que vas a preguntar sobre sus diapositivas).
+- preguntas: exactamente 5, en el orden de las diapositivas, cada una sobre una diapositiva interior distinta (no la portada [0]); cubre los temas de importancia alta. Cada pregunta se va a LEER EN VOZ ALTA con una voz sintética: frases naturales y completas, de 12 a 35 palabras, sin viñetas, sin paréntesis largos, sin símbolos raros; las fórmulas dichas con palabras.
+- que_espera: lo que debe contener una buena respuesta, según la clase.`;
+}
+
+export function pedidoSustentacionEvaluar(op: {
+  nivel: NivelOral;
+  titulo: string;
+  preguntas: { id: string; pregunta: string; que_espera: string }[];
+  respuestas: Record<string, string>;
+}): string {
+  const n = NIVELES_ORALES[op.nivel];
+  const pares = op.preguntas
+    .map((p) => {
+      const r = (op.respuestas[p.id] ?? "").trim();
+      return `- ${p.id}: «${p.pregunta}»\n  Se esperaba: ${p.que_espera}\n  Respondió (dictado por voz, puede traer palabras mal reconocidas): ${r ? `«${r}»` : "(no respondió)"}`;
+    })
+    .join("\n");
+  return `Terminó la sustentación oral de «${op.titulo}». Eres ${n.quien}. Califícala.
+
+${pares}
+
+Criterio del nivel ${op.nivel}: ${n.nota} Una pregunta sin responder es «falta». Las respuestas vienen de un dictado por voz: no descuentes por puntuación ni por palabras mal reconocidas si la idea se entiende.
+
+Escribe:
+- nota20: la nota de 0 a 20 que corresponde a todo lo respondido.
+- preguntas: una entrada por cada id, con su veredicto (bien, a_medias o falta) y un comentario de una o dos frases, de tú.
+- fortalezas y reforzar: 2 o 3 frases cada una, concretas, sobre lo que dijo.
+- cierre: 2 o 3 frases para decirle EN VOZ ALTA al terminar: la nota (dicha con palabras, por ejemplo «catorce sobre veinte») y el consejo principal. Sin listas ni símbolos.`;
+}
