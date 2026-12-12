@@ -15,7 +15,7 @@ const PASOS = [
     n: 1,
     titulo: "Sube tu clase",
     texto: "Grábala, sube el PDF o una foto de la pizarra.",
-    imagen: "/ilustraciones/escolar.webp",
+    imagen: "/video/aula.webp",
     fondo: "var(--color-petroleo-suave)",
     color: "var(--color-petroleo-oscuro)",
   },
@@ -23,7 +23,7 @@ const PASOS = [
     n: 2,
     titulo: "Practica",
     texto: "Apuntes, simulacro y un plan solo con lo que te falta.",
-    imagen: "/ilustraciones/plan.webp",
+    imagen: "/video/repaso-subraya.webp",
     fondo: "var(--color-mostaza-suave)",
     color: "var(--color-mostaza-oscuro)",
   },
@@ -31,7 +31,7 @@ const PASOS = [
     n: 3,
     titulo: "Llega listo",
     texto: "Sustenta en voz alta y mira cuánto mejoraste.",
-    imagen: "/ilustraciones/listo.webp",
+    imagen: "/video/repaso-sonrie.webp",
     fondo: "var(--color-coral-suave)",
     color: "var(--color-coral-oscuro)",
   },
@@ -88,7 +88,7 @@ export function Portada() {
                     nivel === n.id ? "bg-petroleo text-white" : "bg-papel-2 text-tinta-2 hover:bg-papel-3",
                   )}
                 >
-                  {n.emoji} {n.titulo}
+                  {n.titulo}
                 </button>
               ))}
             </div>
@@ -111,15 +111,16 @@ export function Portada() {
 
         {/* Ilustración protagonista con burbujas que flotan */}
         <div className="relative mx-auto aspect-square w-full max-w-[540px]">
-          <div aria-hidden className="absolute inset-[6%] rounded-full bg-[radial-gradient(circle_at_35%_30%,#fffdf9_0%,#fbeed2_55%,#f6dca6_100%)] shadow-[0_40px_80px_-30px_rgb(138_90_0/0.45)]" />
-          <Image
-            src="/ilustraciones/hero.webp"
-            alt="Estudiante con audífonos subiendo su clase desde la laptop"
-            width={900}
-            height={745}
-            priority
-            className="portada-flota relative z-10 h-full w-full object-contain p-[4%] drop-shadow-[0_24px_30px_rgb(30_26_22/0.18)]"
-          />
+          <div className="absolute inset-[6%] overflow-hidden rounded-[36px] shadow-[0_40px_80px_-30px_rgb(30_26_22/0.45)] ring-1 ring-[rgb(30_26_22/0.06)]">
+            <Image
+              src="/video/repaso.webp"
+              alt="Estudiante repasando su clase con sus apuntes"
+              fill
+              sizes="(min-width: 1024px) 540px, 90vw"
+              priority
+              className="object-cover object-[70%_40%]"
+            />
+          </div>
           {BURBUJAS.map((b) => (
             <span
               key={b.texto}
@@ -152,7 +153,7 @@ export function Portada() {
               className="group relative flex items-center gap-4 rounded-[22px] bg-hoja/90 p-4 shadow-suave ring-1 ring-[rgb(30_26_22/0.06)] backdrop-blur transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-flotante motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-col sm:items-start sm:p-5"
             >
               <span className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-[18px] sm:aspect-[4/3] sm:size-auto sm:w-full" style={{ background: p.fondo }}>
-                <Image src={p.imagen} alt="" width={400} height={300} className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none" />
+                <Image src={p.imagen} alt="" width={400} height={300} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none" />
               </span>
               <span className="min-w-0">
                 <span className="flex items-center gap-2">

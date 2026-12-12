@@ -608,10 +608,10 @@ const EJEMPLOS: Record<Nivel, { curso: string; preocupacion: string; ayudaClase:
 };
 
 const PASOS_FORM = [
-  { corto: "Dónde estudias", titulo: "¿Dónde estudias?", ayuda: "Así Repazo te habla a tu nivel.", imagen: "/ilustraciones/hero-chico.webp", fondo: "var(--color-mostaza-suave)" },
-  { corto: "Tu clase", titulo: "¿Qué clase es?", ayuda: "", imagen: "/ilustraciones/plan.webp", fondo: "var(--color-cielo-suave)" },
-  { corto: "Súbela", titulo: "Sube tu clase", ayuda: "Grábala, sube el archivo o pega el texto. Elige una opción.", imagen: "/ilustraciones/escolar.webp", fondo: "var(--color-petroleo-suave)" },
-  { corto: "Tu examen", titulo: "¿Cuándo es tu examen?", ayuda: "Con la fecha armamos tu plan de repaso.", imagen: "/ilustraciones/listo.webp", fondo: "var(--color-coral-suave)" },
+  { corto: "Dónde estudias", titulo: "¿Dónde estudias?", ayuda: "Así Repazo te habla a tu nivel.", imagen: "/video/aula.webp", fondo: "var(--color-mostaza-suave)" },
+  { corto: "Tu clase", titulo: "¿Qué clase es?", ayuda: "", imagen: "/video/repaso-subraya.webp", fondo: "var(--color-cielo-suave)" },
+  { corto: "Súbela", titulo: "Sube tu clase", ayuda: "Grábala, sube el archivo o pega el texto. Elige una opción.", imagen: "/video/repaso.webp", fondo: "var(--color-petroleo-suave)" },
+  { corto: "Tu examen", titulo: "¿Cuándo es tu examen?", ayuda: "Con la fecha armamos tu plan de repaso.", imagen: "/video/repaso-sonrie.webp", fondo: "var(--color-coral-suave)" },
 ] as const;
 
 function ElegirNivel({
@@ -657,8 +657,8 @@ function ElegirNivel({
                 : "shadow-suave hover:-translate-y-0.5 hover:shadow-flotante motion-reduce:hover:translate-y-0",
             )}
           >
-            <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-[18px] text-[34px] sm:size-20 sm:text-[42px]" style={{ background: n.fondo }}>
-              {n.emoji}
+            <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-[18px] font-serif text-[30px] sm:size-20 sm:text-[38px]" style={{ background: n.fondo, color: n.color }}>
+              {n.titulo[0]}
             </span>
             <span className="min-w-0">
               <span className="block text-[18px] font-semibold leading-6 text-tinta">{n.titulo}</span>
@@ -807,7 +807,7 @@ export function NuevaClase() {
           className="mx-auto grid aspect-square w-[150px] place-items-center overflow-hidden rounded-[28px] shadow-suave md:w-full"
           style={{ background: pasoActual.fondo }}
         >
-          <Image key={pasoActual.imagen} src={pasoActual.imagen} alt="" width={440} height={440} className="h-full w-full animate-aparecer object-contain p-3" />
+          <Image key={pasoActual.imagen} src={pasoActual.imagen} alt="" width={440} height={440} className="h-full w-full animate-aparecer object-cover" />
         </div>
 
         <div className="min-w-0">
