@@ -198,6 +198,43 @@ function PanelReevaluar() {
   );
 }
 
+/* 6 · Sustentación: tres profesores que escuchan y repreguntan */
+function PanelSustentar() {
+  return (
+    <Panel className="bg-pizarra-suave">
+      <div className="absolute inset-x-[5%] top-[8%] mx-auto grid max-w-[880px] gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:items-start">
+        <div className="relative aspect-video overflow-hidden rounded-[16px] bg-pizarra-oscuro shadow-alta">
+          <Image src="/examinador/andres-salazar-960.webp" alt="" fill sizes="(min-width: 768px) 480px, 90vw" className="object-cover" />
+          <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-tinta/70 px-2.5 py-1 text-[12px] font-semibold text-white">
+            <span aria-hidden className="block size-1.5 rounded-full bg-coral" /> Sustentación
+          </span>
+          <span className="absolute top-3 right-3 flex gap-1.5">
+            {["lucia-paredes", "ricardo-torres"].map((c) => (
+              <Image key={c} src={`/examinador/${c}-cara-96.webp`} alt="" width={40} height={40} className="size-10 rounded-full border-2 border-white/80 object-cover" />
+            ))}
+          </span>
+          <span className="absolute bottom-3 left-3 rounded-[10px] bg-tinta/70 px-3 py-1.5 text-[13px] font-semibold text-white">
+            Prof. Andrés Salazar <span className="font-normal opacity-75">· Preside</span>
+          </span>
+        </div>
+        <div className="hidden space-y-2.5 rounded-[16px] bg-white p-5 shadow-alta sm:block">
+          <p className="text-[13px] font-semibold text-pizarra-oscuro uppercase">Pregunta 2 de 5</p>
+          <p className="text-[14.5px] leading-[1.45] text-tinta-2">Si sube el precio del té, ¿qué le pasa a la demanda de café?</p>
+          <p className="ml-6 flex items-start gap-2 rounded-[12px] bg-pizarra-suave px-3 py-2 text-[14px] leading-[1.45] text-pizarra-oscuro">
+            <Icono nombre="microfono" tamano={14} className="mt-[3px] shrink-0" /> Sube, porque la gente se pasa al café.
+          </p>
+          <p className="text-[14.5px] leading-[1.45] font-semibold text-tinta">
+            Bien. ¿Y cómo se llama esa relación entre el té y el café?
+          </p>
+          <span className="inline-block rounded-full bg-mostaza-suave px-2.5 py-0.5 text-[12px] font-semibold text-mostaza-oscuro">
+            Repregunta
+          </span>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
 const FILAS = [
   {
     titulo: "Graba la clase mientras la ves",
@@ -218,6 +255,11 @@ const FILAS = [
     titulo: "Llévalo contigo",
     texto: "Descarga tus apuntes en Word y las diapositivas en PowerPoint, y lleva tu plan de estudio a tu calendario.",
     panel: <PanelLlevar />,
+  },
+  {
+    titulo: "Sustenta ante tres profesores",
+    texto: "Expón tus diapositivas y conversa en voz alta: te escuchan, repreguntan si algo quedó flojo y, al final, deliberan y te ponen nota.",
+    panel: <PanelSustentar />,
   },
   {
     titulo: "Mide si de verdad mejoraste",

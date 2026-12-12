@@ -15,6 +15,7 @@ import {
 import type { PreguntaOral, SustentacionEvaluacion, SustentacionTurno } from "@/lib/esquemas";
 import type { Clase, NivelOral } from "@/lib/tipos";
 import { callarNatural, desbloquearVoz, hablarNatural, precargarNatural } from "@/lib/cliente/vozNatural";
+import { errorDeMicrofono, prepararAudioVivo, SesionVivo, type DatosVivo, type LineaVivo } from "@/lib/cliente/vivo";
 import { UnaDiapositiva } from "../espacio/material/Diapositivas";
 import { Aviso, Boton, Chip, Icono, Marco, Rotulo, Tarjeta, cx, numeroEs } from "../ui";
 import { crearBoca } from "./boca";
@@ -60,7 +61,46 @@ const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** Tras este silencio (sin palabras nuevas del dictado) la respuesta se envía sola. */
 const SILENCIO_MS = 2600;
 
-type Fase = "nivel" | "preparando" | "sala" | "calificando" | "deliberando" | "veredicto";
+type Fase = "nivel" | "preparando" | "sala" | "vivo" | "calificando" | "deliberando" | "veredicto";
+
+/** En vivo conversa una sola docente: la Prof. Lucía Paredes. El nivel solo cambia la dificultad. */
+const DOCENTE_EN_VIVO: NivelOral = "basico";
+
+const NUMEROS: Record<string, number> = {
+  uno: 1, una: 1, primera: 1, dos: 2, segunda: 2, tres: 3, tercera: 3, cuatro: 4, cuarta: 4,
+  cinco: 5, quinta: 5, seis: 6, sexta: 6, siete: 7, "séptima": 7, ocho: 8, octava: 8,
+};
+
+/** «Pasemos a la pregunta 2» (o «dos», o «la segunda pregunta»): qué número dijo la docente, el último. */
+function numeroDePregunta(texto: string): number | null {
+  let n: number | null = null;
+  const t = texto.toLowerCase();
+  for (const m of t.matchAll(/pregunta\s+(?:n[úu]mero\s+)?(\d|[a-záéíóú]+)/g)) {
+    const v = /\d/.test(m[1]) ? Number(m[1]) : NUMEROS[m[1]];
+    if (v) n = v;
+  }
+  for (const m of t.matchAll(/(primera|segunda|tercera|cuarta|quinta|sexta|s[ée]ptima|octava)\s+pregunta/g)) {
+    n = NUMEROS[m[1].replace("septima", "séptima")] ?? n;
+  }
+  return n;
+}
+
+/** Reparte la llamada en vivo por preguntas, para calificarla igual que la sustentación por turnos. */
+function repartirEnVivo(lineas: LineaVivo[], preguntas: PreguntaOral[]): Record<string, Linea[]> {
+  const r: Record<string, Linea[]> = Object.fromEntries(preguntas.map((p) => [p.id, []]));
+  let i = 0;
+  for (const l of lineas) {
+    if (!l.texto.trim()) continue;
+    if (l.de === "docente") {
+      const n = numeroDePregunta(l.texto);
+      if (n && n - 1 > i && n <= preguntas.length) i = n - 1;
+      r[preguntas[i].id].push({ de: "profesor", quien: DOCENTE_EN_VIVO, texto: l.texto });
+    } else {
+      r[preguntas[i].id].push({ de: "estudiante", texto: l.texto });
+    }
+  }
+  return r;
+}
 
 interface Preguntas {
   saludo: string;
@@ -98,7 +138,7 @@ export function BotonSustentar({ clase, className }: { clase: Clase; className?:
   return (
     <>
       <Boton tamano="sm" className={className} onClick={() => setAbierta(true)}>
-        <Icono nombre="microfono" tamano={16} /> Sustentar con el Examinador
+        <Icono nombre="microfono" tamano={16} /> Sustentar ante los profesores
       </Boton>
       {abierta && <SalaSustentacion clase={clase} onCerrar={() => setAbierta(false)} />}
     </>
@@ -125,14 +165,15 @@ export function InvitacionSustentar({ clase }: { clase: Clase }) {
         ))}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[16px] leading-6 font-semibold text-tinta">Practica tu exposición con un examinador</p>
+        <p className="text-[16px] leading-6 font-semibold text-tinta">Sustenta tu exposición ante tres profesores</p>
         <p className="text-[14px] leading-5 text-tinta-2">
-          Expón estas diapositivas y responde en voz alta 5 preguntas del nivel que elijas.
+          Expón tus diapositivas y conversa en voz alta: te escuchan por el micrófono, reaccionan a lo que dices,
+          repreguntan y al final deliberan y te ponen nota.
           {ultima && ` Tu última nota: ${numeroEs(ultima.evaluacion.nota20)} sobre 20.`}
         </p>
       </div>
       <Boton onClick={() => setAbierta(true)} className="max-sm:w-full">
-        <Icono nombre="microfono" tamano={18} /> Sustentar
+        <Icono nombre="microfono" tamano={18} /> Sustentar ahora
       </Boton>
       {abierta && <SalaSustentacion clase={clase} onCerrar={() => setAbierta(false)} />}
     </Tarjeta>
@@ -155,6 +196,12 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
   const [nivel, setNivel] = useState<NivelOral>("intermedio");
   const [panel, setPanel] = useState(true);
   const [vozNatural, setVozNatural] = useState(true);
+  const [enVivo, setEnVivo] = useState(false);
+  const [vivoListo, setVivoListo] = useState(false);
+  const [lineasVivo, setLineasVivo] = useState<LineaVivo[]>([]);
+  const [micPausado, setMicPausado] = useState(false);
+  const [avisoVivo, setAvisoVivo] = useState("");
+  const sesionVivo = useRef<SesionVivo | null>(null);
   const [datos, setDatos] = useState<Preguntas | null>(null);
   const [turnos, setTurnos] = useState<NivelOral[]>([]);
   const [actual, setActual] = useState(0);
@@ -177,6 +224,9 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
   const [soporte] = useState(() => ({ lee: lecturaDisponible(), dicta: dictadoDisponible() }));
 
   const total = clase.material?.diapositivas.length ?? 0;
+  /** Quién conduce y da la nota: en vivo, la docente; si no, el profesor del nivel. */
+  const preside = enVivo ? DOCENTE_EN_VIVO : nivel;
+  const conPanel = panel && !enVivo;
   const titulo = clase.analisis?.titulo_clase || clase.titulo;
   const curso = clase.curso?.trim() || clase.analisis?.curso || "";
 
@@ -192,15 +242,30 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
     const enfocado = document.activeElement as HTMLElement | null;
     const vez = turno;
     const reloj = silencio;
+    const sesion = sesionVivo;
     caja.current?.focus();
     return () => {
       document.body.style.overflow = antes;
       vez.current++;
       callarNatural();
+      sesion.current?.terminar();
       detenerDictado.current?.();
       abortar.current?.abort();
       if (reloj.current !== null) window.clearTimeout(reloj.current);
       enfocado?.focus?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    let vigente = true;
+    fetch("/api/estado")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((e: { vivo?: boolean } | null) => {
+        if (vigente && e?.vivo) setVivoListo(true);
+      })
+      .catch(() => {});
+    return () => {
+      vigente = false;
     };
   }, []);
 
@@ -435,7 +500,7 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
     pararDictado();
     setError(null);
     setFase("calificando");
-    setHablante(nivel);
+    setHablante(preside);
     setSubtitulo("");
     const respuestas = Object.fromEntries(datos.preguntas.map((p) => [p.id, transcripcion(conversado[p.id] ?? [])]));
     const ac = new AbortController();
@@ -443,7 +508,7 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
     try {
       const r = await llamarAgente<SustentacionEvaluacion>(
         "/api/agentes/sustentacion",
-        { accion: "evaluar", nivel, panel, texto: clase.texto, titulo, preguntas: datos.preguntas, respuestas },
+        { accion: "evaluar", nivel, panel: conPanel, texto: clase.texto, titulo, preguntas: datos.preguntas, respuestas },
         () => {},
         ac.signal,
       );
@@ -463,7 +528,7 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
           },
         ].slice(-10),
       }));
-      if (panel && r.deliberacion?.length) {
+      if (conPanel && r.deliberacion?.length) {
         setFase("deliberando");
         setDichas(0);
         deliberar(r, 0);
@@ -489,15 +554,135 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
 
   function mostrarVeredicto(r: SustentacionEvaluacion) {
     setFase("veredicto");
-    decir(nivel, r.cierre);
+    decir(preside, r.cierre);
+  }
+
+  /* ---------- En vivo: voz a voz con la docente (Gemini Live) ---------- */
+
+  async function empezarEnVivo() {
+    if (!clase.material || !clase.analisis) return;
+    setError(null);
+    setEvaluacion(null);
+    setAvisoVivo("");
+    setLineasVivo([]);
+    setMicPausado(false);
+    setFase("preparando");
+    setSubtitulo("");
+    setHablante(DOCENTE_EN_VIVO);
+    sesionVivo.current?.terminar();
+    const ac = new AbortController();
+    abortar.current = ac;
+    const sesion = new SesionVivo({
+      alLineas: (lineas) => {
+        if (sesionVivo.current !== sesion) return;
+        setLineasVivo(lineas);
+        const suya = [...lineas].reverse().find((l) => l.de === "docente");
+        if (suya) setSubtitulo(suya.texto);
+        const n = suya ? numeroDePregunta(suya.texto) : null;
+        const lista = datosVivo.current?.preguntas;
+        if (n && lista && n <= lista.length) {
+          setActual(n - 1);
+          setDiapo(lista[n - 1].diapositiva);
+        }
+      },
+      alHablar: (si) => {
+        if (sesionVivo.current === sesion) setHablando(si);
+      },
+      alTerminar: (lineas) => {
+        if (sesionVivo.current !== sesion || !datosVivo.current) return;
+        sesionVivo.current = null;
+        // (este aviso llega mucho después del clic: se usa la versión al día de `calificar`)
+        void calificarAlDia.current(repartirEnVivo(lineas, datosVivo.current.preguntas));
+      },
+      alError: (msg) => {
+        if (sesionVivo.current === sesion) setAvisoVivo(msg);
+      },
+    });
+    sesionVivo.current = sesion;
+    // El micrófono va primero: si no hay permiso, no se gastó nada.
+    try {
+      await sesion.abrirMicrofono();
+    } catch (e) {
+      sesion.terminar();
+      sesionVivo.current = null;
+      setError({ msg: errorDeMicrofono(e), reintento: () => void empezarEnVivo() });
+      return;
+    }
+    try {
+      const r = await llamarAgente<Preguntas>(
+        "/api/agentes/sustentacion",
+        {
+          accion: "preguntas",
+          nivel,
+          texto: clase.texto,
+          titulo,
+          curso,
+          temas: clase.analisis.temas,
+          diapositivas: clase.material.diapositivas.map(({ titulo, puntos, tema_id }) => ({ titulo, puntos, tema_id })),
+        },
+        () => {},
+        ac.signal,
+      );
+      if (ac.signal.aborted || sesionVivo.current !== sesion) return;
+      setSubtitulo("Conectando con la profesora Paredes…");
+      const respuesta = await fetch("/api/vivo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: ac.signal,
+        body: JSON.stringify({
+          nivel,
+          titulo,
+          curso,
+          texto: clase.texto,
+          diapositivas: clase.material.diapositivas.map((d) => `${d.titulo}: ${d.puntos.join("; ")}`.slice(0, 300)),
+          preguntas: r.preguntas,
+        }),
+      });
+      const datosLlamada = (await respuesta.json().catch(() => null)) as (DatosVivo & { error?: string }) | null;
+      if (!respuesta.ok || !datosLlamada?.url) throw new Error(datosLlamada?.error || "No se pudo abrir la llamada en vivo.");
+      if (ac.signal.aborted || sesionVivo.current !== sesion) return;
+      datosVivo.current = r;
+      setDatos(r);
+      setCharla({});
+      setActual(0);
+      setDiapo(r.preguntas[0]?.diapositiva ?? 0);
+      await sesion.conectar(datosLlamada);
+      if (sesionVivo.current !== sesion) return;
+      setSubtitulo("");
+      setFase("vivo");
+    } catch (e) {
+      if (ac.signal.aborted) return;
+      sesion.terminar();
+      if (sesionVivo.current === sesion) sesionVivo.current = null;
+      setError({ msg: e instanceof Error ? e.message : "No se pudo empezar.", reintento: () => void empezarEnVivo() });
+    }
+  }
+  const datosVivo = useRef<Preguntas | null>(null);
+  const calificarAlDia = useRef(calificar);
+  useEffect(() => {
+    calificarAlDia.current = calificar;
+  });
+
+  /** «Terminar»: cuelga y califica lo conversado hasta aquí. */
+  function terminarEnVivo() {
+    const sesion = sesionVivo.current;
+    const lista = datosVivo.current?.preguntas;
+    sesionVivo.current = null;
+    const lineas = sesion?.terminar() ?? lineasVivo;
+    setHablando(false);
+    if (lista) void calificar(repartirEnVivo(lineas, lista));
   }
 
   function salir() {
+    sesionVivo.current?.terminar();
+    sesionVivo.current = null;
     abortar.current?.abort();
     onCerrar();
   }
 
   function otroNivel() {
+    sesionVivo.current?.terminar();
+    sesionVivo.current = null;
     silenciar();
     pararDictado();
     setDatos(null);
@@ -553,7 +738,7 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
   const estadoAvatar = espera ? "pensando" : hablando ? "hablando" : "escuchando";
   const pregunta = datos?.preguntas[actual];
   const nombreTema = (id: string) => clase.analisis?.temas.find((t) => t.id === id)?.nombre ?? "";
-  const colegas = panel ? NIVELES.filter((n) => n !== hablante) : [];
+  const colegas = conPanel ? NIVELES.filter((n) => n !== hablante) : [];
 
   let izquierda: ReactNode;
   let derechaAbajo: ReactNode = null;
@@ -600,6 +785,62 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
           }}>
             Ver mi resultado <Icono nombre="flecha" tamano={16} />
           </Boton>
+        </Tarjeta>
+      );
+    } else if (fase === "vivo" && datos) {
+      const recientes = lineasVivo.filter((l) => l.texto.trim()).slice(-8);
+      derechaAbajo = (
+        <Tarjeta className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Rotulo color="var(--color-pizarra-oscuro)">
+              En vivo · pregunta {actual + 1} de {datos.preguntas.length}
+            </Rotulo>
+            <Chip fondo="var(--color-coral-suave)" color="var(--color-coral-oscuro)">Voz a voz</Chip>
+          </div>
+          <ol className="mt-3 max-h-[300px] space-y-2.5 overflow-y-auto" aria-label="Lo que van conversando" aria-live="polite">
+            {recientes.length === 0 && (
+              <li className="text-[14px] leading-5 text-gris">La profesora Paredes está por saludarte…</li>
+            )}
+            {recientes.map((l, i) =>
+              l.de === "docente" ? (
+                <li key={i} className="flex items-start gap-2.5">
+                  <Image src={EXAMINADORES[DOCENTE_EN_VIVO].cara} alt="" width={28} height={28} className="mt-0.5 size-7 shrink-0 rounded-full bg-pizarra-suave object-cover" />
+                  <p className={cx("text-[15px] leading-[1.45]", i === recientes.length - 1 ? "font-semibold text-tinta" : "text-tinta-2")}>
+                    <span className="sr-only">{breve(DOCENTE_EN_VIVO)}: </span>
+                    {l.texto}
+                  </p>
+                </li>
+              ) : (
+                <li key={i} className="ml-9 rounded-[12px] bg-pizarra-suave px-3 py-2 text-[14px] leading-[1.45] text-pizarra-oscuro">
+                  <span className="sr-only">Tú: </span>
+                  {l.texto}
+                </li>
+              ),
+            )}
+          </ol>
+          <p className="mt-4 flex items-start gap-2 text-[14px] leading-5 text-tinta-2">
+            <span aria-hidden className={cx("mt-1.5 block size-2 shrink-0 rounded-full", micPausado ? "bg-linea-2" : "bg-coral")} />
+            <span>
+              {micPausado
+                ? "Tu micrófono está en pausa."
+                : hablando
+                  ? "La profesora está hablando; cuando termine, te escucha."
+                  : <><span className="font-semibold text-tinta">Te escucha</span> · responde en voz alta, como en una llamada</>}
+            </span>
+          </p>
+          {avisoVivo && <Aviso tipo="error" className="mt-3">{avisoVivo}</Aviso>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Boton variante="secundario" onClick={() => {
+              const nuevo = !micPausado;
+              sesionVivo.current?.silenciarMicrofono(nuevo);
+              setMicPausado(nuevo);
+            }}>
+              <Icono nombre={micPausado ? "microfono" : "pausa"} tamano={18} /> {micPausado ? "Reanudar micrófono" : "Pausar micrófono"}
+            </Boton>
+            <Boton variante="principal" onClick={terminarEnVivo} className="ml-auto">
+              Terminar y ver mi nota <Icono nombre="flecha" tamano={16} />
+            </Boton>
+          </div>
         </Tarjeta>
       );
     } else if (fase === "sala" && pregunta && datos) {
@@ -722,7 +963,7 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
           </div>
           {fase !== "nivel" && (
             <Chip fondo="var(--color-pizarra-suave)" color="var(--color-pizarra-oscuro)" className="max-sm:hidden">
-              {NOMBRE_NIVEL[nivel]} · {panel ? "tres profesores" : breve(nivel)}
+              {NOMBRE_NIVEL[nivel]} · {enVivo ? `en vivo con ${breve(DOCENTE_EN_VIVO)}` : panel ? "tres profesores" : breve(nivel)}
             </Chip>
           )}
           <Boton variante="fantasma" tamano="sm" onClick={salir}>
@@ -739,8 +980,17 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
           onPanel={setPanel}
           vozNatural={vozNatural}
           onVozNatural={setVozNatural}
+          vivo={vivoListo}
+          enVivo={vivoListo && enVivo}
+          onEnVivo={setEnVivo}
           onEmpezar={() => {
-            if (vozNatural) desbloquearVoz(); // Safari: el audio se habilita con este clic
+            // Safari: el audio se habilita con este clic
+            if (vivoListo && enVivo) {
+              prepararAudioVivo();
+              void empezarEnVivo();
+              return;
+            }
+            if (vozNatural) desbloquearVoz();
             void pedirPreguntas();
           }}
           dicta={soporte.dicta}
@@ -756,16 +1006,19 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
               nivel={nivel}
               colegas={colegas}
               hablando={hablando}
-              boca={boca.forma}
+              boca={fase === "vivo" && sesionVivo.current ? sesionVivo.current.nivelBoca : boca.forma}
               estado={estadoAvatar}
               enVozBaja={fase === "deliberando"}
+              enVivo={fase === "vivo"}
               subtitulo={
                 fase === "preparando"
-                  ? panel
+                  ? enVivo
+                    ? subtitulo || "La profesora Paredes está preparando tus preguntas…"
+                    : panel
                     ? "Los profesores están preparando tus preguntas…"
                     : `${mayuscula(elDe(nivel))} está preparando tus preguntas…`
                   : fase === "calificando"
-                    ? panel
+                    ? conPanel
                       ? "Los profesores se reúnen para deliberar…"
                       : `${mayuscula(elDe(nivel))} está calificando tu sustentación…`
                     : pensando
@@ -804,19 +1057,22 @@ function Interruptor({
   onCambio,
   titulo,
   detalle,
+  apagado = false,
 }: {
   activo: boolean;
   onCambio: (v: boolean) => void;
   titulo: string;
   detalle: string;
+  apagado?: boolean;
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={activo}
+      disabled={apagado}
       onClick={() => onCambio(!activo)}
-      className="flex items-start gap-3 rounded-[14px] bg-hoja p-3.5 text-left shadow-suave outline-none focus-visible:ring-2 focus-visible:ring-pizarra"
+      className="flex items-start gap-3 rounded-[14px] bg-hoja p-3.5 text-left shadow-suave outline-none focus-visible:ring-2 focus-visible:ring-pizarra disabled:opacity-50"
     >
       <span
         aria-hidden
@@ -847,6 +1103,9 @@ function ElegirNivel({
   onPanel,
   vozNatural,
   onVozNatural,
+  vivo,
+  enVivo,
+  onEnVivo,
   onEmpezar,
   dicta,
   lee,
@@ -857,6 +1116,9 @@ function ElegirNivel({
   onPanel: (v: boolean) => void;
   vozNatural: boolean;
   onVozNatural: (v: boolean) => void;
+  vivo: boolean;
+  enVivo: boolean;
+  onEnVivo: (v: boolean) => void;
   onEmpezar: () => void;
   dicta: boolean;
   lee: boolean;
@@ -906,14 +1168,26 @@ function ElegirNivel({
           );
         })}
       </div>
-      <div className="mt-5 grid gap-3 md:grid-cols-2">
+      {vivo && (
+        <div className="mt-5">
+          <Interruptor
+            activo={enVivo}
+            onCambio={onEnVivo}
+            titulo="En vivo: conversa voz a voz con la docente"
+            detalle="La Prof. Lucía Paredes te escucha y te responde al instante, como en una llamada. Solo necesitas tu micrófono; el nivel decide qué tan difícil pregunta."
+          />
+        </div>
+      )}
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
         <Interruptor
+          apagado={enVivo}
           activo={panel}
           onCambio={onPanel}
           titulo="Tres profesores por turnos"
           detalle={`Preside ${elDe(nivel)}; los otros dos también preguntan y al final deliberan en voz baja.`}
         />
         <Interruptor
+          apagado={enVivo}
           activo={vozNatural}
           onCambio={onVozNatural}
           titulo="Voz natural"
@@ -925,10 +1199,12 @@ function ElegirNivel({
           Empezar sustentación <Icono nombre="flecha" />
         </Boton>
         <p className="text-[14px] leading-5 text-gris">
-          5 preguntas con repreguntas · unos 10 minutos{dicta ? " · el micrófono se abre solo cuando te preguntan" : ""}
+          {enVivo
+            ? "Una llamada con la Prof. Paredes · 5 preguntas · unos 10 minutos · permite el micrófono"
+            : `5 preguntas con repreguntas · unos 10 minutos${dicta ? " · el micrófono se abre solo cuando te preguntan" : ""}`}
         </p>
       </div>
-      {(!dicta || (!lee && !vozNatural)) && (
+      {!enVivo && (!dicta || (!lee && !vozNatural)) && (
         <Aviso className="mt-5 max-w-[62ch]">
           {!dicta
             ? "Este navegador no permite dictar: podrás escribir tus respuestas. Para responder hablando, abre Repazo en Chrome o Edge."
@@ -947,6 +1223,7 @@ function Llamada({
   boca,
   estado,
   enVozBaja,
+  enVivo = false,
   subtitulo,
   pensando,
 }: {
@@ -957,6 +1234,7 @@ function Llamada({
   boca: () => number;
   estado: "hablando" | "escuchando" | "pensando";
   enVozBaja: boolean;
+  enVivo?: boolean;
   subtitulo: string;
   pensando: boolean;
 }) {
@@ -965,7 +1243,7 @@ function Llamada({
       <div className="relative aspect-video overflow-hidden rounded-[18px] bg-pizarra-oscuro shadow-elevada">
         <Examinador3D key={quien} nivel={quien} hablando={hablando} boca={boca} estado={estado} />
         <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-tinta/70 px-2.5 py-1 text-[12px] font-semibold text-hoja backdrop-blur-sm">
-          <span aria-hidden className="block size-1.5 rounded-full bg-coral" /> {enVozBaja ? "Deliberación" : "Sustentación"}
+          <span aria-hidden className="block size-1.5 rounded-full bg-coral" /> {enVozBaja ? "Deliberación" : enVivo ? "En vivo" : "Sustentación"}
         </span>
         {colegas.length > 0 && (
           <div className="absolute top-3 right-3 flex gap-1.5" aria-label="También en la sala">

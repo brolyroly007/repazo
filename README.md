@@ -163,6 +163,8 @@ Abre http://localhost:3000 (la landing) o http://localhost:3000/app (la app).
 | `REPAZO_MODELO` | No | Modelo de los agentes (por defecto `claude-sonnet-5-5`; `claude-opus-5-5` da más calidad y cuesta el doble). |
 | `DEEPGRAM_MODELO`, `DEEPGRAM_IDIOMA` | No | Por defecto `nova-3` y `es`. |
 | `REPAZO_LLAMADAS_POR_HORA` | No | Límite de llamadas a los agentes por hora y por dirección IP (por defecto 60). |
+| `GEMINI_API_KEY` | No | La sustentación **en vivo**: voz a voz con la Prof. Lucía Paredes (Gemini Live). Sin ella, esa opción no aparece. |
+| `REPAZO_LIVE_MODELO` / `REPAZO_VIVO_POR_HORA` | No | Modelo de Gemini Live (por defecto `gemini-3.8-live`) y sesiones en vivo por hora y por IP (por defecto 6). |
 | `REPAZO_VOZ_CARACTERES_POR_HORA` | No | Límite de texto leído con voz natural por hora y por dirección IP (por defecto 30 000). |
 
 Con solo `ANTHROPIC_API_KEY` ya funcionan la clase de ejemplo y la opción de pegar texto. Sin el ID
@@ -189,12 +191,16 @@ evento por evento. La app (`/app`) avisa qué falta configurar.
   voz; en Firefox puedes escribir tus respuestas. En la sustentación, lo que dicen los profesores se
   convierte en voz con Deepgram (desde nuestro servidor; tu micrófono no se envía). Si esa voz no
   carga, se usa la del navegador.
+- En la sustentación **en vivo**, tu micrófono y la clase van directo de tu navegador a Gemini Live
+  (Google) durante la llamada, con un permiso de un solo uso que da nuestro servidor; la llave nunca
+  llega al navegador. Si la llave es del nivel gratuito, Google puede usar lo conversado para mejorar
+  sus servicios.
 - El permiso de Google Calendar se queda en tu navegador y vence solo. Repazo solo consulta tus horas
   ocupadas y crea sus propios eventos de repaso.
 
 ## Con qué está hecho
 
-Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Claude (Anthropic SDK) · Deepgram ·
+Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Claude (Anthropic SDK) · Deepgram · Gemini Live ·
 Vercel Blob · Google Calendar API · Zod · pptxgenjs · docx · Web Speech API · WebGL
 
 ```

@@ -9,6 +9,7 @@ export async function GET() {
     transcripcion: Boolean(process.env.DEEPGRAM_API_KEY),
     voz: Boolean(process.env.DEEPGRAM_API_KEY),
     archivos: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+    vivo: Boolean(process.env.GEMINI_API_KEY),
     modelo: MODELO,
   });
 }
