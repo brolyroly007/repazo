@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
 
 /** Modelo de todos los agentes. Se cambia con la variable REPAZO_MODELO. */
-export const MODELO = process.env.REPAZO_MODELO?.trim() || "claude-opus-5-5";
+export const MODELO = process.env.REPAZO_MODELO?.trim() || "claude-sonnet-5-5";
 
 /**
  * Respaldo del lado del servidor: si el modelo declina una petición por política

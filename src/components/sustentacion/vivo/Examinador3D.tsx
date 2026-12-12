@@ -14,11 +14,11 @@ export type NivelSustentacion = "basico" | "intermedio" | "avanzado";
 
 export const EXAMINADORES: Record<
   NivelSustentacion,
-  { nombre: string; titulo: string; rasgo: string; cara: string }
+  { nombre: string; titulo: string; el: string; rasgo: string; cara: string }
 > = {
-  basico: { nombre: "Lucía Paredes", titulo: "Dra.", rasgo: "Cálida", cara: "/examinador/lucia-paredes-cara-192.webp" },
-  intermedio: { nombre: "Andrés Salazar", titulo: "Dr.", rasgo: "Sereno", cara: "/examinador/andres-salazar-cara-192.webp" },
-  avanzado: { nombre: "Ricardo Torres", titulo: "Dr.", rasgo: "Exigente", cara: "/examinador/ricardo-torres-cara-192.webp" },
+  basico: { nombre: "Lucía Paredes", titulo: "Prof.", el: "la profesora", rasgo: "Cálida", cara: "/examinador/lucia-paredes-cara-192.webp" },
+  intermedio: { nombre: "Andrés Salazar", titulo: "Prof.", el: "el profesor", rasgo: "Sereno", cara: "/examinador/andres-salazar-cara-192.webp" },
+  avanzado: { nombre: "Ricardo Torres", titulo: "Prof.", el: "el profesor", rasgo: "Exigente", cara: "/examinador/ricardo-torres-cara-192.webp" },
 };
 
 type Caja = [number, number, number, number];

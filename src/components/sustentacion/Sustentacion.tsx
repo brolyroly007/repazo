@@ -6,25 +6,26 @@ import { createPortal } from "react-dom";
 import { cambiarClase } from "@/lib/cliente/almacen";
 import { llamarAgente } from "@/lib/cliente/agentes";
 import {
-  callar,
   dictadoDisponible,
   dictar,
   hablarSiguiendo,
   lecturaDisponible,
   prepararVoces,
 } from "@/lib/cliente/voz";
-import type { PreguntaOral, SustentacionEvaluacion } from "@/lib/esquemas";
+import type { PreguntaOral, SustentacionEvaluacion, SustentacionTurno } from "@/lib/esquemas";
 import type { Clase, NivelOral } from "@/lib/tipos";
+import { callarNatural, desbloquearVoz, hablarNatural, precargarNatural } from "@/lib/cliente/vozNatural";
 import { UnaDiapositiva } from "../espacio/material/Diapositivas";
 import { Aviso, Boton, Chip, Icono, Marco, Rotulo, Tarjeta, cx, numeroEs } from "../ui";
 import { crearBoca } from "./boca";
 import { EXAMINADORES, Examinador3D } from "./vivo/Examinador3D";
 
 /*
- * Sustentación oral: el estudiante expone sus diapositivas y el Examinador (con cara, voz y boca
- * que sigue lo que dice) le hace 5 preguntas según el nivel elegido. Se responde hablando (o
- * escribiendo, si el navegador no dicta) y al final llega la nota sobre 20 con su comentario.
- * La voz es la del navegador: no pasa por nuestro servidor. Solo las preguntas y la nota usan IA.
+ * Sustentación oral: el estudiante expone sus diapositivas y tres profesores (con cara, voz y
+ * boca que sigue lo que dicen) le preguntan por turnos según el nivel elegido. Es una
+ * conversación: tras cada respuesta, el profesor reacciona en vivo y repregunta si quedó algo
+ * flojo. El micrófono se abre solo cuando le preguntan y la respuesta se envía tras un silencio.
+ * Al final los profesores deliberan en voz baja y llega la nota sobre 20 con su comentario.
  */
 
 const NIVELES: NivelOral[] = ["basico", "intermedio", "avanzado"];
@@ -38,7 +39,7 @@ const NOMBRE_NIVEL: Record<NivelOral, string> = {
 const QUE_PREGUNTA: Record<NivelOral, string> = {
   basico: "Te pide definir y explicar con tus palabras. Para empezar a practicar.",
   intermedio: "Te pide relacionar ideas y aplicarlas a un caso. Como un examen oral.",
-  avanzado: "Repregunta, pone contraejemplos y pregunta «¿y si…?». Como un jurado de tesis.",
+  avanzado: "Repregunta, pone contraejemplos y pregunta «¿y si…?». Como un examen final exigente.",
 };
 
 const VEREDICTO: Record<SustentacionEvaluacion["preguntas"][number]["veredicto"], { texto: string; fondo: string; color: string }> = {
@@ -49,13 +50,43 @@ const VEREDICTO: Record<SustentacionEvaluacion["preguntas"][number]["veredicto"]
 
 const completo = (n: NivelOral) => `${EXAMINADORES[n].titulo} ${EXAMINADORES[n].nombre}`;
 const breve = (n: NivelOral) => `${EXAMINADORES[n].titulo} ${EXAMINADORES[n].nombre.split(" ").slice(-1)[0]}`;
-const elDe = (n: NivelOral) => `${EXAMINADORES[n].titulo === "Dra." ? "La" : "El"} ${breve(n)}`;
+const apellido = (n: NivelOral) => EXAMINADORES[n].nombre.split(" ").slice(-1)[0];
+/** «la profesora Paredes», «el profesor Torres». */
+const elDe = (n: NivelOral) => `${EXAMINADORES[n].el} ${apellido(n)}`;
+/** «a la profesora Paredes», «al profesor Torres». */
+const aDe = (n: NivelOral) => (EXAMINADORES[n].el.startsWith("el ") ? `al ${elDe(n).slice(3)}` : `a ${elDe(n)}`);
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-type Fase = "nivel" | "preparando" | "sala" | "calificando" | "veredicto";
+/** Tras este silencio (sin palabras nuevas del dictado) la respuesta se envía sola. */
+const SILENCIO_MS = 2600;
+
+type Fase = "nivel" | "preparando" | "sala" | "calificando" | "deliberando" | "veredicto";
 
 interface Preguntas {
   saludo: string;
   preguntas: PreguntaOral[];
+}
+
+interface Linea {
+  de: "profesor" | "estudiante";
+  quien?: NivelOral;
+  texto: string;
+}
+
+/** Quién hace cada pregunta: preside el del nivel y, con los tres, se turnan. */
+function ordenDeTurnos(nivel: NivelOral, panel: boolean, total: number): NivelOral[] {
+  if (!panel) return Array.from({ length: total }, () => nivel);
+  const orden = [nivel, ...NIVELES.filter((n) => n !== nivel)];
+  return Array.from({ length: total }, (_, i) => orden[i % orden.length]);
+}
+
+/** Lo conversado sobre una pregunta, tal como se manda a calificar. */
+function transcripcion(lineas: Linea[]): string {
+  return lineas
+    .slice(1)
+    .map((l) => (l.de === "estudiante" ? `Estudiante: «${l.texto}»` : `${l.quien ? breve(l.quien) : "Profesor"}: «${l.texto}»`))
+    .join(" / ")
+    .slice(0, 5800);
 }
 
 /* ---------- Entradas desde el material ---------- */
@@ -117,19 +148,31 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
   const turno = useRef(0);
   const detenerDictado = useRef<(() => void) | null>(null);
   const abortar = useRef<AbortController | null>(null);
+  const silencio = useRef<number | null>(null);
+  const textoDictado = useRef({ final: "", parcial: "" });
 
   const [fase, setFase] = useState<Fase>("nivel");
   const [nivel, setNivel] = useState<NivelOral>("intermedio");
+  const [panel, setPanel] = useState(true);
+  const [vozNatural, setVozNatural] = useState(true);
   const [datos, setDatos] = useState<Preguntas | null>(null);
+  const [turnos, setTurnos] = useState<NivelOral[]>([]);
   const [actual, setActual] = useState(0);
   const [diapo, setDiapo] = useState(0);
-  const [respuestas, setRespuestas] = useState<Record<string, string>>({});
+  const [charla, setCharla] = useState<Record<string, Linea[]>>({});
+  const [repreguntas, setRepreguntas] = useState<Record<string, number>>({});
+  const [borrador, setBorrador] = useState("");
   const [parcial, setParcial] = useState("");
   const [dictando, setDictando] = useState(false);
   const [hablando, setHablando] = useState(false);
+  const [pensando, setPensando] = useState(false);
+  /** Entre el cierre de una pregunta y la siguiente: no se puede enviar ni saltar dos veces. */
+  const [cerrando, setCerrando] = useState(false);
+  const [hablante, setHablante] = useState<NivelOral>("intermedio");
   const [subtitulo, setSubtitulo] = useState("");
   const [error, setError] = useState<{ msg: string; reintento: () => void } | null>(null);
   const [evaluacion, setEvaluacion] = useState<SustentacionEvaluacion | null>(null);
+  const [dichas, setDichas] = useState(0);
   const [avisoVoz, setAvisoVoz] = useState("");
   const [soporte] = useState(() => ({ lee: lecturaDisponible(), dicta: dictadoDisponible() }));
 
@@ -137,42 +180,51 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
   const titulo = clase.analisis?.titulo_clase || clase.titulo;
   const curso = clase.curso?.trim() || clase.analisis?.curso || "";
 
+  const quitarSilencio = useCallback(() => {
+    if (silencio.current !== null) window.clearTimeout(silencio.current);
+    silencio.current = null;
+  }, []);
+
   /* Al abrir: sin scroll detrás, foco adentro. Al cerrar: silencio y nada a medias. */
   useEffect(() => {
     const antes = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const enfocado = document.activeElement as HTMLElement | null;
     const vez = turno;
+    const reloj = silencio;
     caja.current?.focus();
     return () => {
       document.body.style.overflow = antes;
       vez.current++;
-      callar();
+      callarNatural();
       detenerDictado.current?.();
       abortar.current?.abort();
+      if (reloj.current !== null) window.clearTimeout(reloj.current);
       enfocado?.focus?.();
     };
   }, []);
 
   const pararDictado = useCallback(() => {
+    quitarSilencio();
     detenerDictado.current?.();
     detenerDictado.current = null;
-  }, []);
+  }, [quitarSilencio]);
 
-  /** El examinador dice algo: subtítulo, boca y, al terminar, lo que siga. */
+  /** Un profesor dice algo: se muestra grande, subtítulo, boca y, al terminar, lo que siga. */
   const decir = useCallback(
-    (texto: string, despues?: () => void) => {
+    (quien: NivelOral, texto: string, despues?: () => void, enVozBaja?: boolean) => {
       const mio = ++turno.current;
+      setHablante(quien);
       setSubtitulo(texto);
       pararDictado();
-      if (!soporte.lee) {
-        despues?.();
+      if (!vozNatural && !soporte.lee) {
+        if (despues) window.setTimeout(() => mio === turno.current && despues(), Math.max(1400, texto.length * 40));
         return;
       }
       boca.empezar(texto);
       setHablando(true);
-      hablarSiguiendo(texto, {
-        alLimite: (i) => {
+      const avisos = {
+        alLimite: (i: number) => {
           if (mio === turno.current) boca.limite(i);
         },
         alTerminar: () => {
@@ -181,26 +233,76 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
           setHablando(false);
           despues?.();
         },
-      });
+      };
+      if (vozNatural) hablarNatural(texto, quien, { ...avisos, efecto: enVozBaja ? "baja" : undefined });
+      else hablarSiguiendo(texto, avisos);
     },
-    [boca, pararDictado, soporte.lee],
+    [boca, pararDictado, soporte.lee, vozNatural],
   );
 
   const silenciar = useCallback(() => {
     turno.current++;
-    callar();
+    callarNatural();
     boca.terminar();
     setHablando(false);
   }, [boca]);
 
+  /* La respuesta se envía sola tras un silencio: el temporizador llama a la versión al día de `enviar`. */
+  const alEnviar = useRef<() => void>(() => {});
+
+  const escuchar = useCallback(() => {
+    if (!soporte.dicta) return;
+    pararDictado();
+    setAvisoVoz("");
+    setParcial("");
+    textoDictado.current = { final: "", parcial: "" };
+    setDictando(true);
+    const programar = () => {
+      quitarSilencio();
+      silencio.current = window.setTimeout(() => {
+        const t = textoDictado.current;
+        if (t.parcial) return programar(); // todavía está diciendo algo
+        if (t.final.trim()) alEnviar.current();
+      }, SILENCIO_MS);
+    };
+    detenerDictado.current = dictar({
+      continuo: true,
+      alParcial: (t) => {
+        textoDictado.current.parcial = t;
+        setParcial(t);
+        if (t) programar();
+      },
+      alFinal: (t) => {
+        if (!t) return;
+        textoDictado.current.final = `${textoDictado.current.final} ${t}`.trim();
+        setBorrador((b) => `${b.trim()} ${t}`.trim());
+        setParcial("");
+        programar();
+      },
+      alTerminar: () => {
+        setDictando(false);
+        setParcial("");
+        detenerDictado.current = null;
+      },
+      alError: setAvisoVoz,
+    });
+  }, [pararDictado, quitarSilencio, soporte.dicta]);
+
   const preguntar = useCallback(
-    (lista: PreguntaOral[], i: number) => {
+    (lista: PreguntaOral[], orden: NivelOral[], i: number) => {
+      const q = lista[i];
+      const quien = orden[i];
+      setCerrando(false);
       setActual(i);
-      setDiapo(lista[i].diapositiva);
+      setDiapo(q.diapositiva);
+      setBorrador("");
       setParcial("");
-      decir(lista[i].pregunta);
+      setCharla((c) => ({ ...c, [q.id]: [{ de: "profesor", quien, texto: q.pregunta }] }));
+      const sig = lista[i + 1];
+      if (vozNatural && sig) precargarNatural(sig.pregunta, orden[i + 1]);
+      decir(quien, q.pregunta, escuchar);
     },
-    [decir],
+    [decir, escuchar, vozNatural],
   );
 
   async function pedirPreguntas() {
@@ -209,15 +311,18 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
     setEvaluacion(null);
     setFase("preparando");
     setSubtitulo("");
+    setHablante(nivel);
     prepararVoces();
     const ac = new AbortController();
     abortar.current = ac;
+    const orden = ordenDeTurnos(nivel, panel, 5);
     try {
       const r = await llamarAgente<Preguntas>(
         "/api/agentes/sustentacion",
         {
           accion: "preguntas",
           nivel,
+          turnos: orden,
           texto: clase.texto,
           titulo,
           curso,
@@ -228,37 +333,122 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
         ac.signal,
       );
       if (ac.signal.aborted) return;
+      const turnosReales = ordenDeTurnos(nivel, panel, r.preguntas.length);
       setDatos(r);
-      setRespuestas({});
+      setTurnos(turnosReales);
+      setCharla({});
+      setRepreguntas({});
       setActual(0);
       setDiapo(r.preguntas[0]?.diapositiva ?? 0);
       setFase("sala");
-      decir(r.saludo, () => preguntar(r.preguntas, 0));
+      if (vozNatural && r.preguntas[0]) precargarNatural(r.preguntas[0].pregunta, turnosReales[0]);
+      decir(nivel, r.saludo, () => preguntar(r.preguntas, turnosReales, 0));
     } catch (e) {
       if (ac.signal.aborted) return;
       setError({ msg: e instanceof Error ? e.message : "No se pudo empezar.", reintento: () => void pedirPreguntas() });
     }
   }
 
-  async function calificar() {
+  /** Cierra la pregunta `i` (lo último que dice su profesor) y cede la palabra o termina. */
+  function avanzar(i: number, dice: string, conversado: Record<string, Linea[]>) {
+    if (!datos) return;
+    const quien = turnos[i];
+    setCerrando(true);
+    if (i < datos.preguntas.length - 1) {
+      const sig = turnos[i + 1];
+      const cede = sig !== quien ? ` Le cedo la palabra ${aDe(sig)}.` : "";
+      decir(quien, `${dice}${cede}`.trim(), () => preguntar(datos.preguntas, turnos, i + 1));
+    } else {
+      const fin = panel ? "Con esto terminamos las preguntas. Vamos a deliberar un momento." : "Con esto terminamos. Ahora te doy tu nota.";
+      decir(quien, `${dice} ${fin}`.trim(), () => void calificar(conversado));
+    }
+  }
+
+  /** El estudiante terminó de responder: el profesor reacciona en vivo (repregunta o sigue). */
+  async function enviar() {
+    if (!datos || pensando || cerrando || fase !== "sala") return;
+    const t = `${borrador} ${parcial}`.trim();
+    if (!t) return;
+    pararDictado();
+    silenciar();
+    const q = datos.preguntas[actual];
+    const quien = turnos[actual];
+    const i = actual;
+    const lineas: Linea[] = [...(charla[q.id] ?? []), { de: "estudiante", texto: t }];
+    setCharla((c) => ({ ...c, [q.id]: lineas }));
+    setBorrador("");
+    setParcial("");
+    setPensando(true);
+    setSubtitulo("");
+    const ac = new AbortController();
+    abortar.current = ac;
+    const hechas = repreguntas[q.id] ?? 0;
+    try {
+      const r = await llamarAgente<SustentacionTurno>(
+        "/api/agentes/sustentacion",
+        {
+          accion: "turno",
+          nivel,
+          quien,
+          texto: clase.texto,
+          titulo,
+          pregunta: q.pregunta,
+          que_espera: q.que_espera,
+          intercambio: lineas.slice(-10).map(({ de, texto }) => ({ de, texto })),
+          repreguntas: hechas,
+        },
+        () => {},
+        ac.signal,
+      );
+      if (ac.signal.aborted) return;
+      setPensando(false);
+      const conversado = { ...charla, [q.id]: [...lineas, { de: "profesor" as const, quien, texto: r.dice }] };
+      setCharla(conversado);
+      if (r.accion === "repregunta") {
+        setRepreguntas((x) => ({ ...x, [q.id]: hechas + 1 }));
+        decir(quien, r.dice, escuchar);
+      } else {
+        avanzar(i, r.dice, conversado);
+      }
+    } catch {
+      if (ac.signal.aborted) return;
+      setPensando(false);
+      // Si la reacción en vivo falla, la sustentación sigue: lo dicho igual se califica al final.
+      avanzar(i, "Gracias. Sigamos.", { ...charla, [q.id]: lineas });
+    }
+  }
+
+  useEffect(() => {
+    alEnviar.current = () => void enviar();
+  });
+
+  function saltar() {
+    if (!datos || pensando || cerrando) return;
+    pararDictado();
+    const q = datos.preguntas[actual];
+    avanzar(actual, "Está bien, la dejamos ahí.", { ...charla, [q.id]: charla[q.id] ?? [] });
+  }
+
+  async function calificar(conversado: Record<string, Linea[]>) {
     if (!datos) return;
     silenciar();
     pararDictado();
     setError(null);
     setFase("calificando");
+    setHablante(nivel);
     setSubtitulo("");
+    const respuestas = Object.fromEntries(datos.preguntas.map((p) => [p.id, transcripcion(conversado[p.id] ?? [])]));
     const ac = new AbortController();
     abortar.current = ac;
     try {
       const r = await llamarAgente<SustentacionEvaluacion>(
         "/api/agentes/sustentacion",
-        { accion: "evaluar", nivel, texto: clase.texto, titulo, preguntas: datos.preguntas, respuestas },
+        { accion: "evaluar", nivel, panel, texto: clase.texto, titulo, preguntas: datos.preguntas, respuestas },
         () => {},
         ac.signal,
       );
       if (ac.signal.aborted) return;
       setEvaluacion(r);
-      setFase("veredicto");
       cambiarClase(clase.id, (c) => ({
         ...c,
         sustentaciones: [
@@ -273,44 +463,33 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
           },
         ].slice(-10),
       }));
-      decir(r.cierre);
+      if (panel && r.deliberacion?.length) {
+        setFase("deliberando");
+        setDichas(0);
+        deliberar(r, 0);
+      } else {
+        mostrarVeredicto(r);
+      }
     } catch (e) {
       if (ac.signal.aborted) return;
-      setError({ msg: e instanceof Error ? e.message : "No se pudo calificar.", reintento: () => void calificar() });
+      setError({ msg: e instanceof Error ? e.message : "No se pudo calificar.", reintento: () => void calificar(conversado) });
     }
   }
 
-  function alternarDictado(id: string) {
-    if (dictando) {
-      pararDictado();
+  /** Los profesores comentan en voz baja, uno tras otro, antes de dar la nota. */
+  function deliberar(r: SustentacionEvaluacion, i: number) {
+    const lista = r.deliberacion ?? [];
+    if (i >= lista.length) {
+      window.setTimeout(() => mostrarVeredicto(r), 500);
       return;
     }
-    silenciar();
-    setAvisoVoz("");
-    setParcial("");
-    setDictando(true);
-    detenerDictado.current = dictar({
-      continuo: true,
-      alParcial: setParcial,
-      alFinal: (t) => {
-        if (!t) return;
-        setRespuestas((r) => ({ ...r, [id]: `${(r[id] ?? "").trim()} ${t}`.trim() }));
-        setParcial("");
-      },
-      alTerminar: () => {
-        setDictando(false);
-        setParcial("");
-        detenerDictado.current = null;
-      },
-      alError: setAvisoVoz,
-    });
+    setDichas(i + 1);
+    decir(lista[i].quien, lista[i].dice, () => deliberar(r, i + 1), true);
   }
 
-  function siguiente() {
-    if (!datos) return;
-    pararDictado();
-    if (actual < datos.preguntas.length - 1) preguntar(datos.preguntas, actual + 1);
-    else void calificar();
+  function mostrarVeredicto(r: SustentacionEvaluacion) {
+    setFase("veredicto");
+    decir(nivel, r.cierre);
   }
 
   function salir() {
@@ -324,6 +503,8 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
     setDatos(null);
     setEvaluacion(null);
     setError(null);
+    setPensando(false);
+    setCerrando(false);
     setFase("nivel");
   }
 
@@ -368,15 +549,17 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
     }
   }
 
-  const estadoAvatar = fase === "preparando" || fase === "calificando" ? "pensando" : hablando ? "hablando" : "escuchando";
+  const espera = fase === "preparando" || fase === "calificando" || pensando;
+  const estadoAvatar = espera ? "pensando" : hablando ? "hablando" : "escuchando";
   const pregunta = datos?.preguntas[actual];
   const nombreTema = (id: string) => clase.analisis?.temas.find((t) => t.id === id)?.nombre ?? "";
+  const colegas = panel ? NIVELES.filter((n) => n !== hablante) : [];
 
   let izquierda: ReactNode;
   let derechaAbajo: ReactNode = null;
 
   if (fase === "veredicto" && evaluacion && datos) {
-    izquierda = <Veredicto nivel={nivel} evaluacion={evaluacion} datos={datos} respuestas={respuestas} nombreTema={nombreTema} />;
+    izquierda = <Veredicto nivel={nivel} evaluacion={evaluacion} datos={datos} nombreTema={nombreTema} conversado={charla} />;
     derechaAbajo = (
       <div className="flex flex-col gap-2.5 sm:flex-row lg:flex-col">
         <Boton variante="acento" onClick={otroNivel} className="sm:flex-1 lg:flex-none">
@@ -396,37 +579,96 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
         onMover={(i) => setDiapo(Math.min(Math.max(i, 0), total - 1))}
       />
     );
-    if (fase === "sala" && pregunta && datos) {
-      const id = pregunta.id;
-      const ultima = actual === datos.preguntas.length - 1;
+    if (fase === "deliberando" && evaluacion) {
+      derechaAbajo = (
+        <Tarjeta className="p-4 sm:p-5">
+          <Rotulo color="var(--color-pizarra-oscuro)">Deliberación en voz baja</Rotulo>
+          <ul className="mt-3 space-y-2.5">
+            {(evaluacion.deliberacion ?? []).slice(0, dichas).map((f, i) => (
+              <li key={i} className="flex items-start gap-2.5 text-[14px] leading-[1.5] text-tinta-2">
+                <Image src={EXAMINADORES[f.quien].cara} alt="" width={28} height={28} className="size-7 shrink-0 rounded-full bg-pizarra-suave object-cover" />
+                <span>
+                  <span className="font-semibold text-tinta">{breve(f.quien)}: </span>
+                  {f.dice}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Boton variante="suave" className="mt-4" onClick={() => {
+            silenciar();
+            mostrarVeredicto(evaluacion);
+          }}>
+            Ver mi resultado <Icono nombre="flecha" tamano={16} />
+          </Boton>
+        </Tarjeta>
+      );
+    } else if (fase === "sala" && pregunta && datos) {
+      const lineas = charla[pregunta.id] ?? [];
+      const quien = turnos[actual] ?? nivel;
+      const hechas = repreguntas[pregunta.id] ?? 0;
+      const puedeEnviar = !!`${borrador} ${parcial}`.trim() && !pensando && !cerrando;
       derechaAbajo = (
         <Tarjeta className="p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
             <Rotulo color="var(--color-pizarra-oscuro)">
               Pregunta {actual + 1} de {datos.preguntas.length}
             </Rotulo>
+            {hechas > 0 && (
+              <Chip fondo="var(--color-mostaza-suave)" color="var(--color-mostaza-oscuro)">
+                Repregunta
+              </Chip>
+            )}
             {nombreTema(pregunta.tema_id) && <Chip className="max-w-full truncate">{nombreTema(pregunta.tema_id)}</Chip>}
           </div>
-          <p className="mt-2.5 text-[17px] leading-[1.45] font-semibold text-tinta">{pregunta.pregunta}</p>
-          <label htmlFor={`${idTitulo}-r`} className="mt-4 block text-[13px] font-semibold text-tinta-2">
-            Tu respuesta{soporte.dicta ? " (puedes corregir lo dictado)" : ""}
-          </label>
-          <textarea
-            id={`${idTitulo}-r`}
-            rows={3}
-            value={respuestas[id] ?? ""}
-            onChange={(e) => setRespuestas((r) => ({ ...r, [id]: e.target.value }))}
-            placeholder={soporte.dicta ? "Pulsa «Responder hablando» y explica con tus palabras…" : "Escribe tu respuesta con tus palabras…"}
-            className="mt-1.5 w-full resize-y rounded-[12px] border border-linea-2 bg-papel/60 px-3.5 py-3 text-[15px] leading-[1.5] text-tinta outline-none placeholder:text-gris focus:border-pizarra focus:bg-hoja"
-          />
-          {dictando && (
-            <p className="mt-2 flex items-start gap-2 text-[14px] leading-5 text-tinta-2" aria-live="polite">
-              <span aria-hidden className="mt-1.5 block size-2 shrink-0 rounded-full bg-coral" />
-              <span>
-                <span className="font-semibold text-tinta">Escuchando</span>
-                {parcial ? ` · ${parcial}` : " · habla cuando quieras"}
-              </span>
+          <ol className="mt-3 space-y-2.5" aria-label="La conversación de esta pregunta">
+            {lineas.map((l, i) =>
+              l.de === "profesor" ? (
+                <li key={i} className="flex items-start gap-2.5">
+                  <Image src={EXAMINADORES[l.quien ?? quien].cara} alt="" width={28} height={28} className="mt-0.5 size-7 shrink-0 rounded-full bg-pizarra-suave object-cover" />
+                  <p className={cx("text-[15px] leading-[1.45]", i === lineas.length - 1 ? "font-semibold text-tinta" : "text-tinta-2")}>
+                    <span className="sr-only">{breve(l.quien ?? quien)}: </span>
+                    {l.texto}
+                  </p>
+                </li>
+              ) : (
+                <li key={i} className="ml-9 rounded-[12px] bg-pizarra-suave px-3 py-2 text-[14px] leading-[1.45] text-pizarra-oscuro">
+                  <span className="sr-only">Tú: </span>
+                  {l.texto}
+                </li>
+              ),
+            )}
+          </ol>
+          {pensando ? (
+            <p className="mt-4 flex items-center gap-2 text-[14px] leading-5 text-tinta-2" aria-live="polite">
+              <Image src={EXAMINADORES[quien].cara} alt="" width={20} height={20} className="size-5 rounded-full object-cover" />
+              {mayuscula(elDe(quien))} está pensando qué responderte…
             </p>
+          ) : (
+            <>
+              <label htmlFor={`${idTitulo}-r`} className="mt-4 block text-[13px] font-semibold text-tinta-2">
+                Tu respuesta{soporte.dicta ? " (puedes corregir lo dictado)" : ""}
+              </label>
+              <textarea
+                id={`${idTitulo}-r`}
+                rows={3}
+                value={borrador}
+                onChange={(e) => {
+                  quitarSilencio();
+                  setBorrador(e.target.value);
+                }}
+                placeholder={soporte.dicta ? "Habla cuando el profesor termine: el micrófono se abre solo…" : "Escribe tu respuesta con tus palabras…"}
+                className="mt-1.5 w-full resize-y rounded-[12px] border border-linea-2 bg-papel/60 px-3.5 py-3 text-[15px] leading-[1.5] text-tinta outline-none placeholder:text-gris focus:border-pizarra focus:bg-hoja"
+              />
+              {dictando && (
+                <p className="mt-2 flex items-start gap-2 text-[14px] leading-5 text-tinta-2" aria-live="polite">
+                  <span aria-hidden className="mt-1.5 block size-2 shrink-0 rounded-full bg-coral" />
+                  <span>
+                    <span className="font-semibold text-tinta">Escuchando</span>
+                    {parcial ? ` · ${parcial}` : " · al hacer una pausa, tu respuesta se envía sola"}
+                  </span>
+                </p>
+              )}
+            </>
           )}
           {avisoVoz && <Aviso tipo="error" className="mt-3">{avisoVoz}</Aviso>}
           {!soporte.dicta && (
@@ -435,20 +677,25 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
             </p>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
-            {soporte.dicta && (
-              <Boton variante={dictando ? "acento" : "principal"} onClick={() => alternarDictado(id)}>
-                <Icono nombre={dictando ? "pausa" : "microfono"} tamano={18} />
-                {dictando ? "Terminar de hablar" : "Responder hablando"}
+            {soporte.dicta && !dictando && (
+              <Boton variante="secundario" disabled={pensando || cerrando} onClick={() => {
+                silenciar();
+                escuchar();
+              }}>
+                <Icono nombre="microfono" tamano={18} /> Responder hablando
               </Boton>
             )}
-            {soporte.lee && (
-              <Boton variante="secundario" onClick={() => (hablando ? silenciar() : decir(pregunta.pregunta))}>
+            <Boton variante="principal" disabled={!puedeEnviar} onClick={() => void enviar()}>
+              {dictando ? "Listo, enviar" : "Enviar respuesta"} <Icono nombre="flecha" tamano={16} />
+            </Boton>
+            {!dictando && !pensando && (
+              <Boton variante="fantasma" onClick={() => (hablando ? silenciar() : decir(quien, lineas.at(-1)?.texto ?? pregunta.pregunta, escuchar))}>
                 <Icono nombre={hablando ? "pausa" : "reproducir"} tamano={16} />
-                {hablando ? "Callar" : "Escuchar de nuevo"}
+                {hablando ? "Callar" : "Repetir"}
               </Boton>
             )}
-            <Boton variante="suave" onClick={siguiente} className="ml-auto">
-              {ultima ? "Terminar sustentación" : "Siguiente pregunta"} <Icono nombre="flecha" tamano={16} />
+            <Boton variante="suave" disabled={pensando || cerrando} onClick={saltar} className="ml-auto">
+              {actual === datos.preguntas.length - 1 ? "Terminar" : "Saltar"} <Icono nombre="flecha" tamano={16} />
             </Boton>
           </div>
         </Tarjeta>
@@ -475,7 +722,7 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
           </div>
           {fase !== "nivel" && (
             <Chip fondo="var(--color-pizarra-suave)" color="var(--color-pizarra-oscuro)" className="max-sm:hidden">
-              {NOMBRE_NIVEL[nivel]} · {breve(nivel)}
+              {NOMBRE_NIVEL[nivel]} · {panel ? "tres profesores" : breve(nivel)}
             </Chip>
           )}
           <Boton variante="fantasma" tamano="sm" onClick={salir}>
@@ -485,25 +732,47 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
       </header>
 
       {fase === "nivel" ? (
-        <ElegirNivel nivel={nivel} onNivel={setNivel} onEmpezar={() => void pedirPreguntas()} dicta={soporte.dicta} lee={soporte.lee} />
+        <ElegirNivel
+          nivel={nivel}
+          onNivel={setNivel}
+          panel={panel}
+          onPanel={setPanel}
+          vozNatural={vozNatural}
+          onVozNatural={setVozNatural}
+          onEmpezar={() => {
+            if (vozNatural) desbloquearVoz(); // Safari: el audio se habilita con este clic
+            void pedirPreguntas();
+          }}
+          dicta={soporte.dicta}
+          lee={soporte.lee}
+        />
       ) : (
         <div className="mx-auto grid max-w-[1320px] gap-5 px-4 py-5 sm:px-6 sm:py-7 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] lg:gap-7">
           {/* En el celular: primero la llamada, luego la diapositiva y al final la respuesta. */}
           <div className="order-2 min-w-0 lg:order-none">{izquierda}</div>
           <div className="contents min-w-0 lg:block lg:space-y-4">
             <Llamada
+              quien={hablante}
               nivel={nivel}
+              colegas={colegas}
               hablando={hablando}
               boca={boca.forma}
               estado={estadoAvatar}
+              enVozBaja={fase === "deliberando"}
               subtitulo={
                 fase === "preparando"
-                  ? `${elDe(nivel)} está preparando tus preguntas…`
+                  ? panel
+                    ? "Los profesores están preparando tus preguntas…"
+                    : `${mayuscula(elDe(nivel))} está preparando tus preguntas…`
                   : fase === "calificando"
-                    ? `${elDe(nivel)} está calificando tu sustentación…`
-                    : subtitulo
+                    ? panel
+                      ? "Los profesores se reúnen para deliberar…"
+                      : `${mayuscula(elDe(nivel))} está calificando tu sustentación…`
+                    : pensando
+                      ? `${mayuscula(elDe(hablante))} está pensando…`
+                      : subtitulo
               }
-              pensando={fase === "preparando" || fase === "calificando"}
+              pensando={espera}
             />
             {error && (
               <Aviso tipo="error" titulo="Algo falló" className="order-3 lg:order-none">
@@ -530,25 +799,74 @@ function SalaSustentacion({ clase, onCerrar }: { clase: Clase; onCerrar: () => v
 
 /* ---------- Piezas ---------- */
 
+function Interruptor({
+  activo,
+  onCambio,
+  titulo,
+  detalle,
+}: {
+  activo: boolean;
+  onCambio: (v: boolean) => void;
+  titulo: string;
+  detalle: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={activo}
+      onClick={() => onCambio(!activo)}
+      className="flex items-start gap-3 rounded-[14px] bg-hoja p-3.5 text-left shadow-suave outline-none focus-visible:ring-2 focus-visible:ring-pizarra"
+    >
+      <span
+        aria-hidden
+        className={cx(
+          "relative mt-0.5 h-6 w-10 shrink-0 rounded-full transition-colors duration-200",
+          activo ? "bg-tinta" : "bg-linea-2",
+        )}
+      >
+        <span
+          className={cx(
+            "absolute top-1 left-1 size-4 rounded-full bg-hoja transition-transform duration-200 ease-salida",
+            activo && "translate-x-4",
+          )}
+        />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[15px] leading-5 font-semibold text-tinta">{titulo}</span>
+        <span className="mt-0.5 block text-[14px] leading-5 text-gris">{detalle}</span>
+      </span>
+    </button>
+  );
+}
+
 function ElegirNivel({
   nivel,
   onNivel,
+  panel,
+  onPanel,
+  vozNatural,
+  onVozNatural,
   onEmpezar,
   dicta,
   lee,
 }: {
   nivel: NivelOral;
   onNivel: (n: NivelOral) => void;
+  panel: boolean;
+  onPanel: (v: boolean) => void;
+  vozNatural: boolean;
+  onVozNatural: (v: boolean) => void;
   onEmpezar: () => void;
   dicta: boolean;
   lee: boolean;
 }) {
   return (
     <div className="mx-auto max-w-[1080px] px-4 py-8 sm:px-6 sm:py-12">
-      <h3 className="titulo text-[30px] leading-[1.1] text-tinta sm:text-[40px]">¿Quién te toma la sustentación?</h3>
-      <p className="mt-3 max-w-[60ch] text-[16px] leading-6 text-tinta-2">
-        Expón tus diapositivas y responde en voz alta. Cada examinador pregunta distinto: elige el nivel con el que quieres
-        practicar.
+      <h3 className="titulo text-[30px] leading-[1.1] text-tinta sm:text-[40px]">¿Con qué nivel practicas?</h3>
+      <p className="mt-3 max-w-[62ch] text-[16px] leading-6 text-tinta-2">
+        Expón tus diapositivas y conversa con tus profesores: te escuchan, reaccionan a lo que dices y repreguntan si algo
+        quedó flojo. El nivel decide qué tan difíciles son las preguntas y quién preside.
       </p>
       <div role="radiogroup" aria-label="Nivel de la sustentación" className="mt-7 grid gap-4 md:grid-cols-3">
         {NIVELES.map((n) => {
@@ -588,17 +906,33 @@ function ElegirNivel({
           );
         })}
       </div>
+      <div className="mt-5 grid gap-3 md:grid-cols-2">
+        <Interruptor
+          activo={panel}
+          onCambio={onPanel}
+          titulo="Tres profesores por turnos"
+          detalle={`Preside ${elDe(nivel)}; los otros dos también preguntan y al final deliberan en voz baja.`}
+        />
+        <Interruptor
+          activo={vozNatural}
+          onCambio={onVozNatural}
+          titulo="Voz natural"
+          detalle="Cada profesor con su propia voz. Si no carga, se usa la voz del navegador."
+        />
+      </div>
       <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Boton variante="acento" tamano="lg" onClick={onEmpezar}>
           Empezar sustentación <Icono nombre="flecha" />
         </Boton>
-        <p className="text-[14px] leading-5 text-gris">5 preguntas · unos 10 minutos{dicta ? " · usa tu micrófono" : ""}</p>
+        <p className="text-[14px] leading-5 text-gris">
+          5 preguntas con repreguntas · unos 10 minutos{dicta ? " · el micrófono se abre solo cuando te preguntan" : ""}
+        </p>
       </div>
-      {(!dicta || !lee) && (
+      {(!dicta || (!lee && !vozNatural)) && (
         <Aviso className="mt-5 max-w-[62ch]">
-          {!lee
-            ? "Este navegador no puede leer en voz alta: verás las preguntas escritas."
-            : "Este navegador no permite dictar: podrás escribir tus respuestas. Para responder hablando, abre Repazo en Chrome o Edge."}
+          {!dicta
+            ? "Este navegador no permite dictar: podrás escribir tus respuestas. Para responder hablando, abre Repazo en Chrome o Edge."
+            : "Este navegador no puede leer en voz alta: activa la voz natural o verás las preguntas escritas."}
         </Aviso>
       )}
     </div>
@@ -606,30 +940,51 @@ function ElegirNivel({
 }
 
 function Llamada({
+  quien,
   nivel,
+  colegas,
   hablando,
   boca,
   estado,
+  enVozBaja,
   subtitulo,
   pensando,
 }: {
+  quien: NivelOral;
   nivel: NivelOral;
+  colegas: NivelOral[];
   hablando: boolean;
   boca: () => number;
   estado: "hablando" | "escuchando" | "pensando";
+  enVozBaja: boolean;
   subtitulo: string;
   pensando: boolean;
 }) {
   return (
     <div className="order-1 min-w-0 lg:order-none">
       <div className="relative aspect-video overflow-hidden rounded-[18px] bg-pizarra-oscuro shadow-elevada">
-        <Examinador3D key={nivel} nivel={nivel} hablando={hablando} boca={boca} estado={estado} />
+        <Examinador3D key={quien} nivel={quien} hablando={hablando} boca={boca} estado={estado} />
         <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-tinta/70 px-2.5 py-1 text-[12px] font-semibold text-hoja backdrop-blur-sm">
-          <span aria-hidden className="block size-1.5 rounded-full bg-coral" /> Sustentación
+          <span aria-hidden className="block size-1.5 rounded-full bg-coral" /> {enVozBaja ? "Deliberación" : "Sustentación"}
         </span>
+        {colegas.length > 0 && (
+          <div className="absolute top-3 right-3 flex gap-1.5" aria-label="También en la sala">
+            {colegas.map((c) => (
+              <span key={c} className="relative" title={completo(c)}>
+                <Image
+                  src={EXAMINADORES[c].cara}
+                  alt={completo(c)}
+                  width={44}
+                  height={44}
+                  className="size-10 rounded-full border-2 border-hoja/80 bg-pizarra-suave object-cover sm:size-11"
+                />
+              </span>
+            ))}
+          </div>
+        )}
         <span className="absolute bottom-3 left-3 max-w-[85%] truncate rounded-[10px] bg-tinta/70 px-3 py-1.5 text-[13px] leading-4 text-hoja backdrop-blur-sm">
-          <span className="font-semibold">{completo(nivel)}</span>
-          <span className="text-sobre-tinta-2"> · {NOMBRE_NIVEL[nivel]}</span>
+          <span className="font-semibold">{completo(quien)}</span>
+          <span className="text-sobre-tinta-2"> · {quien === nivel ? "Preside" : NOMBRE_NIVEL[nivel]}</span>
         </span>
       </div>
       <div
@@ -641,11 +996,15 @@ function Llamada({
       >
         {subtitulo ? (
           <>
-            {!pensando && <span className="block text-[12px] font-semibold text-sobre-tinta-2">{breve(nivel)} dice:</span>}
+            {!pensando && (
+              <span className="block text-[12px] font-semibold text-sobre-tinta-2">
+                {breve(quien)} {enVozBaja ? "dice en voz baja:" : "dice:"}
+              </span>
+            )}
             {subtitulo}
           </>
         ) : (
-          <span className="text-sobre-tinta-2">{breve(nivel)} te escucha.</span>
+          <span className="text-sobre-tinta-2">{breve(quien)} te escucha.</span>
         )}
       </div>
     </div>
@@ -694,13 +1053,13 @@ function Veredicto({
   nivel,
   evaluacion,
   datos,
-  respuestas,
+  conversado,
   nombreTema,
 }: {
   nivel: NivelOral;
   evaluacion: SustentacionEvaluacion;
   datos: Preguntas;
-  respuestas: Record<string, string>;
+  conversado: Record<string, Linea[]>;
   nombreTema: (id: string) => string;
 }) {
   const aprobado = evaluacion.nota20 >= 11;
@@ -734,9 +1093,13 @@ function Veredicto({
                   {nombreTema(p.tema_id) && <span className="text-[13px] text-gris">{nombreTema(p.tema_id)}</span>}
                 </div>
                 <p className="mt-2 text-[15px] leading-[1.45] font-semibold text-tinta">{p.pregunta}</p>
-                {respuestas[p.id]?.trim() && (
-                  <p className="mt-1.5 text-[14px] leading-[1.5] text-gris">Respondiste: «{respuestas[p.id].trim()}»</p>
-                )}
+                {(conversado[p.id] ?? [])
+                  .filter((l) => l.de === "estudiante")
+                  .map((l, k) => (
+                    <p key={k} className="mt-1.5 text-[14px] leading-[1.5] text-gris">
+                      {k === 0 ? "Respondiste" : "Y luego"}: «{l.texto}»
+                    </p>
+                  ))}
                 {c?.comentario && <p className="mt-1.5 text-[14px] leading-[1.5] text-tinta-2">{c.comentario}</p>}
               </li>
             );

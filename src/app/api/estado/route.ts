@@ -7,6 +7,7 @@ export async function GET() {
   return Response.json({
     claude: Boolean(process.env.ANTHROPIC_API_KEY),
     transcripcion: Boolean(process.env.DEEPGRAM_API_KEY),
+    voz: Boolean(process.env.DEEPGRAM_API_KEY),
     archivos: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
     modelo: MODELO,
   });

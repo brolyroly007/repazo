@@ -5,9 +5,15 @@ import { bloqueClase, bloqueTexto, ErrorAgente, pedirJSON } from "@/lib/servidor
 import {
   pedidoSustentacionEvaluar,
   pedidoSustentacionPreguntas,
+  pedidoSustentacionTurno,
+  repreguntasMaximas,
   SISTEMA,
 } from "@/lib/servidor/prompts";
-import { SustentacionEvaluacionSchema, SustentacionPreguntasSchema } from "@/lib/esquemas";
+import {
+  SustentacionEvaluacionSchema,
+  SustentacionPreguntasSchema,
+  SustentacionTurnoSchema,
+} from "@/lib/esquemas";
 
 export const maxDuration = 300;
 
@@ -39,6 +45,8 @@ const Entrada = z.discriminatedUnion("accion", [
   z.object({
     accion: z.literal("preguntas"),
     nivel: Nivel,
+    /** Quién hace cada pregunta (los tres profesores por turnos). Sin esto, pregunta solo el del nivel. */
+    turnos: z.array(Nivel).max(8).optional(),
     texto: TextoClase,
     titulo: Corto(200),
     curso: Corto(120),
@@ -48,17 +56,66 @@ const Entrada = z.discriminatedUnion("accion", [
   z.object({
     accion: z.literal("evaluar"),
     nivel: Nivel,
+    panel: z.boolean().optional(),
     texto: TextoClase,
     titulo: Corto(200),
     preguntas: z.array(PreguntaOralEntrada).min(1).max(8),
     respuestas: z.record(Corto(20), Corto(6000)),
   }),
+  z.object({
+    accion: z.literal("turno"),
+    nivel: Nivel,
+    quien: Nivel,
+    texto: TextoClase,
+    titulo: Corto(200),
+    pregunta: Corto(1200),
+    que_espera: Corto(1200),
+    intercambio: z
+      .array(z.object({ de: z.enum(["profesor", "estudiante"]), texto: Corto(3000) }))
+      .min(2)
+      .max(10),
+    repreguntas: z.number().int().min(0).max(4),
+  }),
 ]);
 
-/** Examinador en la sustentación oral: arma las preguntas según el nivel y califica lo que se respondió. */
+/** Frases de la deliberación que delatarían el resultado antes de tiempo. */
+const DELATA = /\d|\bnota\b|aprob|desaprob|sobre veinte|jalad|reprob/i;
+
+/**
+ * Profesores de la sustentación oral: arman las preguntas según el nivel, reaccionan a cada
+ * respuesta en vivo (repreguntan o siguen) y al final deliberan y califican.
+ */
 export async function POST(request: Request) {
   return respuestaEnVivo(request, async (emitir, signal) => {
     const e = await leer(request, Entrada);
+
+    if (e.accion === "turno") {
+      const r = await pedirJSON({
+        sistema: SISTEMA,
+        contenido: [
+          bloqueClase(e.texto),
+          bloqueTexto(
+            pedidoSustentacionTurno({
+              nivel: e.nivel,
+              quien: e.quien,
+              titulo: e.titulo,
+              pregunta: e.pregunta,
+              que_espera: e.que_espera,
+              intercambio: e.intercambio,
+              repreguntas: e.repreguntas,
+            }),
+          ),
+        ],
+        esquema: SustentacionTurnoSchema,
+        esfuerzo: "low",
+        maxTokens: 2000,
+        signal,
+      });
+      const dice = r.dice.trim();
+      if (!dice) throw new ErrorAgente("El profesor se quedó sin palabras. Vuelve a intentarlo.");
+      const puede = e.repreguntas < repreguntasMaximas(e.nivel);
+      return { accion: puede ? r.accion : ("siguiente" as const), dice };
+    }
 
     if (e.accion === "preguntas") {
       emitir({ t: "log", agente: "examinador", msg: "Preparando las preguntas de tu sustentación…" });
@@ -69,6 +126,7 @@ export async function POST(request: Request) {
           bloqueTexto(
             pedidoSustentacionPreguntas({
               nivel: e.nivel,
+              turnos: e.turnos?.length ? e.turnos : [e.nivel],
               titulo: e.titulo,
               curso: e.curso,
               temas: e.temas,
@@ -95,7 +153,7 @@ export async function POST(request: Request) {
       return { saludo: r.saludo.trim(), preguntas };
     }
 
-    emitir({ t: "log", agente: "examinador", msg: "Calificando tu sustentación…" });
+    emitir({ t: "log", agente: "examinador", msg: "Los profesores están deliberando…" });
     const r = await pedirJSON({
       sistema: SISTEMA,
       contenido: [
@@ -103,6 +161,7 @@ export async function POST(request: Request) {
         bloqueTexto(
           pedidoSustentacionEvaluar({
             nivel: e.nivel,
+            panel: e.panel ?? false,
             titulo: e.titulo,
             preguntas: e.preguntas,
             respuestas: e.respuestas,
@@ -125,6 +184,9 @@ export async function POST(request: Request) {
       };
     });
     const nota20 = Math.round(Math.min(Math.max(r.nota20, 0), 20) * 10) / 10;
-    return { ...r, nota20, preguntas };
+    const deliberacion = e.panel
+      ? r.deliberacion.filter((f) => f.dice.trim() && !DELATA.test(f.dice)).slice(0, 6)
+      : [];
+    return { ...r, nota20, preguntas, deliberacion };
   });
 }

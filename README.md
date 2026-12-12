@@ -33,11 +33,14 @@ Repazo hace ese trabajo por ti: te mide, te dice qué te falta y te da un plan c
 5. **Sigue tu plan.** Sesiones cortas solo de tus temas flojos, en tu Google Calendar (o en un
    archivo para cualquier calendario). En la fecha indicada haces la reevaluación: Repazo compara
    el antes y el después y, si algo sigue flojo, te agenda un refuerzo.
-6. **Sustenta tu clase.** Expón tus diapositivas ante un examinador en 3D que te habla y te escucha.
+6. **Sustenta tu clase.** Expón tus diapositivas ante tres profesores en 3D que te hablan y te
+   escuchan. Es una conversación: el micrófono se abre solo cuando te preguntan, tu respuesta se
+   envía cuando haces una pausa y el profesor reacciona en vivo; si algo quedó flojo, repregunta.
    Eliges el nivel: **básico** (te pide definir y explicar), **intermedio** (relacionar y aplicar a
-   un caso) o **avanzado** (repregunta y pone contraejemplos, como un jurado de tesis). Mientras te
-   pregunta, la diapositiva salta a la que corresponde; al final te da una nota sobre 20, pregunta
-   por pregunta, con lo que explicaste bien y lo que te falta reforzar.
+   un caso) o **avanzado** (repregunta y pone contraejemplos). Preside el profesor del nivel y los
+   otros dos preguntan por turnos («le cedo la palabra a…»). Mientras preguntan, la diapositiva salta
+   a la que corresponde; al final deliberan en voz baja y te dan una nota sobre 20, pregunta por
+   pregunta, con lo que explicaste bien y lo que te falta reforzar.
 
 No necesitas cuenta: tus clases se guardan en tu navegador. Para verlo en un minuto, pulsa
 **«Probar con una clase de ejemplo»** en la app (`/app`, el botón «Empezar» de la landing).
@@ -50,10 +53,10 @@ el servicio vive en `/app` (nueva clase y tus clases) y en `/clase/[id]` (el esp
 | Agente | Qué hace | Con qué |
 |---|---|---|
 | **Orquestador** | Dirige el ciclo y toma las decisiones: qué temas tiene la clase, qué repasar y cuántas sesiones, y si después de la reevaluación hace falta un refuerzo. Cada decisión se muestra con su «por qué». | Claude |
-| **Transcriptor** | Convierte la grabación en texto con marcas de tiempo. | Deepgram nova-3 |
+| **Transcriptor** | Convierte la grabación en texto con marcas de tiempo. En la sustentación, da la voz de cada profesor. | Deepgram nova-3 y Aura-2 |
 | **Lector** | Lee PDF, diapositivas, documentos de Word y fotos de la pizarra. | Claude (visión y documentos) |
 | **Redactor** | Escribe el resumen, los apuntes por tema y las diapositivas; en el repaso, explica de otra forma lo que no quedó claro. | Claude |
-| **Examinador** | Arma el simulacro, las preguntas de práctica y la reevaluación (solo de los temas flojos y distintas a las del simulacro). En la sustentación oral pregunta según el nivel elegido y califica lo que respondiste. | Claude |
+| **Examinador** | Arma el simulacro, las preguntas de práctica y la reevaluación (solo de los temas flojos y distintas a las del simulacro). En la sustentación oral son tres profesores: preguntan según el nivel, reaccionan a cada respuesta (repreguntan o siguen), deliberan y califican. | Claude |
 | **Corrector** | Corrige las respuestas, también las abiertas, y calcula cuánto dominas cada tema. | Claude |
 | **Planificador** | Revisa tus horas ocupadas y agenda las sesiones y la reevaluación antes del examen. | Claude con herramientas: `ver_agenda`, `agendar_sesion`, `agendar_reevaluacion` (Google Calendar) |
 
@@ -89,7 +92,7 @@ flowchart LR
   siempre recibe datos completos. El Planificador usa herramientas de verdad: consulta tu calendario,
   decide los horarios y crea los eventos.
 
-**Modelo:** Claude Opus 5.5 (`claude-opus-5-5`) con razonamiento adaptativo, salidas estructuradas,
+**Modelo:** Claude Sonnet 5.5 (`claude-sonnet-5-5`) con razonamiento adaptativo, salidas estructuradas,
 caché del texto de la clase entre agentes y respaldo automático en el servidor si el modelo rechaza
 una solicitud. Se puede cambiar con `REPAZO_MODELO`.
 
@@ -154,12 +157,13 @@ Abre http://localhost:3000 (la landing) o http://localhost:3000/app (la app).
 | Variable | ¿Obligatoria? | Para qué |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Sí | Los agentes (Claude). |
-| `DEEPGRAM_API_KEY` | Para grabaciones | Transcribir audio y video. |
+| `DEEPGRAM_API_KEY` | Para grabaciones y voz | Transcribir audio y video, y la voz natural de los profesores. |
 | `BLOB_READ_WRITE_TOKEN` | Para subir archivos | Guardar los archivos mientras se procesan (Vercel Blob). |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | No | Agendar directo en Google Calendar. |
-| `REPAZO_MODELO` | No | Modelo de los agentes (por defecto `claude-opus-5-5`). |
+| `REPAZO_MODELO` | No | Modelo de los agentes (por defecto `claude-sonnet-5-5`; `claude-opus-5-5` da más calidad y cuesta el doble). |
 | `DEEPGRAM_MODELO`, `DEEPGRAM_IDIOMA` | No | Por defecto `nova-3` y `es`. |
 | `REPAZO_LLAMADAS_POR_HORA` | No | Límite de llamadas a los agentes por hora y por dirección IP (por defecto 60). |
+| `REPAZO_VOZ_CARACTERES_POR_HORA` | No | Límite de texto leído con voz natural por hora y por dirección IP (por defecto 30 000). |
 
 Con solo `ANTHROPIC_API_KEY` ya funcionan la clase de ejemplo y la opción de pegar texto. Sin el ID
 de Google, el plan igual se agenda: se descarga como archivo `.ics` o se añade a Google Calendar
@@ -181,8 +185,10 @@ evento por evento. La app (`/app`) avisa qué falta configurar.
 - No hay cuentas: tus clases, notas y planes se guardan en tu navegador.
 - Para preparar tu material, el texto de la clase pasa por Claude y el audio por Deepgram.
 - Los archivos que subes se guardan solo mientras se procesan y luego se borran.
-- El modo oral y la sustentación usan la voz y el dictado de tu navegador. En Chrome y Edge el
-  dictado pasa por el servicio de voz del navegador; en Firefox puedes escribir tus respuestas.
+- El dictado usa el reconocimiento de voz de tu navegador: en Chrome y Edge pasa por su servicio de
+  voz; en Firefox puedes escribir tus respuestas. En la sustentación, lo que dicen los profesores se
+  convierte en voz con Deepgram (desde nuestro servidor; tu micrófono no se envía). Si esa voz no
+  carga, se usa la del navegador.
 - El permiso de Google Calendar se queda en tu navegador y vence solo. Repazo solo consulta tus horas
   ocupadas y crea sus propios eventos de repaso.
 
@@ -203,7 +209,7 @@ deska-panel/           el panel para Deska
 
 - Los retratos de los siete agentes (`public/agentes/`) y los dos videos de `public/video/` se
   generaron con IA para Repazo. La landing usa sus cuadros fijos (`.webp`) como fotos de fondo.
-- Los tres examinadores de la sustentación (`public/examinador/`) son retratos renderizados en 3D
+- Los tres profesores de la sustentación (`public/examinador/`) son retratos renderizados en 3D
   con Blender (malla base CC0 «Human Base Meshes» de Blender Studio), con capas para la boca, los
   ojos y las cejas, y un mapa de profundidad para mover la cabeza en el navegador con WebGL.
 - Las ilustraciones de las opciones y de los vacíos están dibujadas en SVG dentro del código.

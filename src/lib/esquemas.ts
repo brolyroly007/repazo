@@ -230,7 +230,7 @@ export const PreguntaOralSchema = z.object({
 export const SustentacionPreguntasSchema = z.object({
   saludo: z
     .string()
-    .describe("Saludo hablado de 1 o 2 frases: quién eres y qué vas a hacer. Sin nombre del estudiante"),
+    .describe("Saludo hablado de 1 a 3 frases: quién eres (y quiénes te acompañan) y qué van a hacer. Sin nombre del estudiante"),
   preguntas: z.array(PreguntaOralSchema).describe("Exactamente 5 preguntas, en el orden de las diapositivas"),
 });
 
@@ -248,6 +248,23 @@ export const SustentacionEvaluacionSchema = z.object({
   cierre: z
     .string()
     .describe("Lo que le dices al terminar, en voz alta: 2 o 3 frases con la nota y el consejo principal"),
+  deliberacion: z
+    .array(
+      z.object({
+        quien: z.enum(["basico", "intermedio", "avanzado"]).describe("Clave del profesor que lo dice"),
+        dice: z.string().describe("Una frase corta, dicha en voz baja entre colegas; sin la nota"),
+      }),
+    )
+    .describe("Lo que comentan los profesores en voz baja antes de dar la nota (vacía si tomó uno solo)"),
+});
+
+export const SustentacionTurnoSchema = z.object({
+  accion: z
+    .enum(["repregunta", "siguiente"])
+    .describe("repregunta: vuelves a preguntar sobre lo mismo; siguiente: pasas a la próxima pregunta"),
+  dice: z
+    .string()
+    .describe("Lo que dices ahora en voz alta: tu reacción y, si repreguntas, la repregunta. Máximo 45 palabras"),
 });
 
 export type Decision = z.infer<typeof DecisionSchema>;
@@ -268,3 +285,4 @@ export type Ajuste = z.infer<typeof AjusteSchema>;
 export type PreguntaOral = z.infer<typeof PreguntaOralSchema>;
 export type SustentacionPreguntas = z.infer<typeof SustentacionPreguntasSchema>;
 export type SustentacionEvaluacion = z.infer<typeof SustentacionEvaluacionSchema>;
+export type SustentacionTurno = z.infer<typeof SustentacionTurnoSchema>;

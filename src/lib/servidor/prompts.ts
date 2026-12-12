@@ -298,40 +298,81 @@ Cómo trabajar:
 Escribe las horas como AAAA-MM-DDTHH:mm en su zona horaria.`;
 }
 
-/* ---------------- Examinador · sustentación oral ---------------- */
+/* ---------------- Profesores · sustentación oral ---------------- */
 
 export type NivelOral = "basico" | "intermedio" | "avanzado";
 
-const NIVELES_ORALES: Record<NivelOral, { quien: string; como: string; nota: string }> = {
+/** Los tres profesores. El nivel elegido dice quién preside y qué tan difícil es. */
+const PROFESORES: Record<NivelOral, { nombre: string; quien: string; estilo: string }> = {
   basico: {
-    quien: "la Dra. Lucía Paredes, examinadora cálida y paciente",
-    como: "Preguntas para comprobar que entiende lo esencial: que defina con sus palabras, que explique un concepto o que diga por qué algo es importante. Una sola idea por pregunta, sin trampas.",
-    nota: "Valora que la idea central sea correcta aunque falten términos técnicos o el orden no sea perfecto.",
+    nombre: "la profesora Lucía Paredes",
+    quien: "la profesora Lucía Paredes: cálida y paciente, anima y da pistas cuando alguien se traba",
+    estilo: "cálido, sencillo, alentador",
   },
   intermedio: {
-    quien: "el Dr. Andrés Salazar, examinador sereno y claro",
-    como: "Preguntas para relacionar y aplicar: que conecte dos ideas de la clase, que aplique un concepto a un caso concreto y breve, que explique una causa y su efecto.",
-    nota: "Exige la idea correcta y la relación bien explicada; descuenta si solo repite definiciones sin aplicarlas.",
+    nombre: "el profesor Andrés Salazar",
+    quien: "el profesor Andrés Salazar: sereno y claro, pide que relacione y aplique",
+    estilo: "sereno, ordenado, pide ejemplos",
   },
   avanzado: {
-    quien: "el Dr. Ricardo Torres, examinador exigente, como un jurado de tesis",
-    como: "Preguntas críticas: un contraejemplo, un «¿y si…?» que cambie una condición, una objeción que tenga que defender, o un límite del modelo explicado en clase. Directas, sin pistas.",
-    nota: "Exige precisión, términos correctos y argumentos; una respuesta vaga o memorizada vale poco.",
+    nombre: "el profesor Ricardo Torres",
+    quien: "el profesor Ricardo Torres: exigente y directo, busca precisión y pone contraejemplos",
+    estilo: "directo, exigente, sin pistas",
   },
 };
 
+const DIFICULTAD: Record<NivelOral, { como: string; nota: string; repreguntas: number }> = {
+  basico: {
+    como: "Preguntas para comprobar que entiende lo esencial: que defina con sus palabras, que explique un concepto o que diga por qué algo es importante. Una sola idea por pregunta, sin trampas.",
+    nota: "Valora que la idea central sea correcta aunque falten términos técnicos o el orden no sea perfecto.",
+    repreguntas: 1,
+  },
+  intermedio: {
+    como: "Preguntas para relacionar y aplicar: que conecte dos ideas de la clase, que aplique un concepto a un caso concreto y breve, que explique una causa y su efecto.",
+    nota: "Exige la idea correcta y la relación bien explicada; descuenta si solo repite definiciones sin aplicarlas.",
+    repreguntas: 1,
+  },
+  avanzado: {
+    como: "Preguntas críticas: un contraejemplo, un «¿y si…?» que cambie una condición, una objeción que tenga que defender, o un límite del modelo explicado en clase. Directas, sin pistas.",
+    nota: "Exige precisión, términos correctos y argumentos; una respuesta vaga o memorizada vale poco.",
+    repreguntas: 2,
+  },
+};
+
+/** Cuántas repreguntas puede hacer un profesor sobre una misma pregunta, según el nivel. */
+export function repreguntasMaximas(nivel: NivelOral): number {
+  return DIFICULTAD[nivel].repreguntas;
+}
+
+const PARA_VOZ =
+  "Todo lo que digas se va a LEER EN VOZ ALTA con una voz sintética: frases naturales y completas, sin viñetas, sin paréntesis largos, sin símbolos raros; las fórmulas dichas con palabras.";
+
 export function pedidoSustentacionPreguntas(op: {
   nivel: NivelOral;
+  turnos: NivelOral[];
   titulo: string;
   curso: string;
   temas: Tema[];
   diapositivas: { titulo: string; puntos: string[]; tema_id: string }[];
 }): string {
-  const n = NIVELES_ORALES[op.nivel];
+  const d = DIFICULTAD[op.nivel];
+  const preside = PROFESORES[op.nivel];
   const diapos = op.diapositivas
-    .map((d, i) => `[${i}] ${d.titulo}${d.tema_id ? ` (tema ${d.tema_id})` : ""}\n${d.puntos.map((p) => `   - ${p}`).join("\n")}`)
+    .map((x, i) => `[${i}] ${x.titulo}${x.tema_id ? ` (tema ${x.tema_id})` : ""}\n${x.puntos.map((p) => `   - ${p}`).join("\n")}`)
     .join("\n");
-  return `Hoy haces de Examinador en una SUSTENTACIÓN ORAL: el estudiante expone las diapositivas de su clase «${op.titulo}» (${op.curso}) y tú le haces preguntas en voz alta, como ${n.quien}.
+  const enPanel = new Set(op.turnos).size > 1;
+  const quienes = enPanel
+    ? `La toman tres profesores, por turnos. Preside ${preside.quien}. La acompañan ${[...new Set(op.turnos)]
+        .filter((q) => q !== op.nivel)
+        .map((q) => PROFESORES[q].quien)
+        .join("; y ")}.
+Orden de las preguntas: ${op.turnos.map((q, i) => `${i + 1}.ª ${PROFESORES[q].nombre}`).join(", ")}. Cada pregunta la formula quien la hace, con su estilo (${op.turnos
+        .filter((q, i, a) => a.indexOf(q) === i)
+        .map((q) => `${PROFESORES[q].nombre}: ${PROFESORES[q].estilo}`)
+        .join("; ")}), pero TODAS con la dificultad del nivel elegido.`
+    : `La toma ${preside.quien}.`;
+  return `Hoy es una SUSTENTACIÓN ORAL en vivo: el estudiante expone las diapositivas de su clase «${op.titulo}» (${op.curso}) y sus profesores le hacen preguntas en voz alta.
+${quienes}
 
 Temas de la clase:
 ${listaTemas(op.temas)}
@@ -339,36 +380,81 @@ ${listaTemas(op.temas)}
 Diapositivas que está mostrando (índice entre corchetes):
 ${diapos}
 
-Nivel: ${op.nivel}. ${n.como}
+Nivel: ${op.nivel}. ${d.como}
 
 Escribe:
-- saludo: 1 o 2 frases para abrir la sustentación (te presentas por tu nombre y dices que vas a preguntar sobre sus diapositivas).
-- preguntas: exactamente 5, en el orden de las diapositivas, cada una sobre una diapositiva interior distinta (no la portada [0]); cubre los temas de importancia alta. Cada pregunta se va a LEER EN VOZ ALTA con una voz sintética: frases naturales y completas, de 12 a 35 palabras, sin viñetas, sin paréntesis largos, sin símbolos raros; las fórmulas dichas con palabras.
+- saludo: lo dice ${preside.nombre} para abrir: se presenta${enPanel ? ", presenta a sus colegas" : ""} y dice que van a preguntar sobre sus diapositivas. De 1 a 3 frases.
+- preguntas: exactamente 5, en el orden de las diapositivas, cada una sobre una diapositiva interior distinta (no la portada [0]); cubre los temas de importancia alta. De 12 a 35 palabras cada una. ${PARA_VOZ}
 - que_espera: lo que debe contener una buena respuesta, según la clase.`;
+}
+
+export function pedidoSustentacionTurno(op: {
+  nivel: NivelOral;
+  quien: NivelOral;
+  titulo: string;
+  pregunta: string;
+  que_espera: string;
+  intercambio: { de: "profesor" | "estudiante"; texto: string }[];
+  repreguntas: number;
+}): string {
+  const p = PROFESORES[op.quien];
+  const max = DIFICULTAD[op.nivel].repreguntas;
+  const quedan = op.repreguntas < max;
+  const conversa = op.intercambio
+    .map((m) => (m.de === "profesor" ? `Tú: «${m.texto}»` : `Estudiante: «${m.texto}»`))
+    .join("\n");
+  return `Estás en plena SUSTENTACIÓN ORAL de «${op.titulo}», en vivo y en voz alta. Eres ${p.quien}. Nivel ${op.nivel}: ${DIFICULTAD[op.nivel].como}
+
+Tu pregunta: «${op.pregunta}»
+Una buena respuesta contiene: ${op.que_espera}
+
+Lo conversado sobre esta pregunta (el estudiante habla por dictado de voz: puede traer palabras mal reconocidas, no lo tomes en cuenta):
+${conversa}
+
+Ya hiciste ${op.repreguntas} repregunta(s) sobre esto; el máximo es ${max}.
+
+Reacciona a su última respuesta como lo haría ${p.nombre} en una sustentación de verdad, y decide:
+${
+  quedan
+    ? `- repregunta: si quedó vaga, incompleta, con un error o se fue por las ramas. Haz UNA repregunta concreta que apunte a lo que faltó, sin decirle la respuesta. Si dijo que no sabe: ${op.nivel === "basico" ? "dale una pista corta y que lo intente otra vez" : "pídele que razone desde algo que sí sepa"}.
+- siguiente: si ya dijo lo esencial, o si no va a llegar más lejos.`
+    : `- Ya no quedan repreguntas: la acción es «siguiente» y no haces ninguna pregunta.`
+}
+
+dice: tu reacción breve y natural (por ejemplo «Bien, eso es.», «Mmm, no exactamente.», «Correcto, ¿y por qué pasa eso?»), de tú, con tu estilo (${p.estilo}). Si pasas a la siguiente y dijo algo equivocado, puedes corregirlo en media frase, sin dar la clase. No digas la nota ni si aprueba, no anuncies la siguiente pregunta ni cedas la palabra (eso lo agrega la sala), no lo saludes otra vez. Máximo 45 palabras. ${PARA_VOZ}`;
 }
 
 export function pedidoSustentacionEvaluar(op: {
   nivel: NivelOral;
+  panel: boolean;
   titulo: string;
   preguntas: { id: string; pregunta: string; que_espera: string }[];
   respuestas: Record<string, string>;
 }): string {
-  const n = NIVELES_ORALES[op.nivel];
+  const d = DIFICULTAD[op.nivel];
   const pares = op.preguntas
     .map((p) => {
       const r = (op.respuestas[p.id] ?? "").trim();
-      return `- ${p.id}: «${p.pregunta}»\n  Se esperaba: ${p.que_espera}\n  Respondió (dictado por voz, puede traer palabras mal reconocidas): ${r ? `«${r}»` : "(no respondió)"}`;
+      return `- ${p.id}: «${p.pregunta}»\n  Se esperaba: ${p.que_espera}\n  Lo que se conversó (dictado por voz, puede traer palabras mal reconocidas): ${r ? r : "(no respondió)"}`;
     })
     .join("\n");
-  return `Terminó la sustentación oral de «${op.titulo}». Eres ${n.quien}. Califícala.
+  const quienes = op.panel
+    ? `Son los tres profesores: ${PROFESORES.basico.nombre} (basico), ${PROFESORES.intermedio.nombre} (intermedio) y ${PROFESORES.avanzado.nombre} (avanzado); preside ${PROFESORES[op.nivel].nombre}. Califican juntos`
+    : `Eres ${PROFESORES[op.nivel].quien}. Califícala`;
+  return `Terminó la sustentación oral de «${op.titulo}». ${quienes}.
 
 ${pares}
 
-Criterio del nivel ${op.nivel}: ${n.nota} Una pregunta sin responder es «falta». Las respuestas vienen de un dictado por voz: no descuentes por puntuación ni por palabras mal reconocidas si la idea se entiende.
+Criterio del nivel ${op.nivel}: ${d.nota} Cuentan la respuesta y lo que dijo en las repreguntas. Una pregunta sin responder es «falta». Las respuestas vienen de un dictado por voz: no descuentes por puntuación ni por palabras mal reconocidas si la idea se entiende.
 
 Escribe:
 - nota20: la nota de 0 a 20 que corresponde a todo lo respondido.
 - preguntas: una entrada por cada id, con su veredicto (bien, a_medias o falta) y un comentario de una o dos frases, de tú.
 - fortalezas y reforzar: 2 o 3 frases cada una, concretas, sobre lo que dijo.
-- cierre: 2 o 3 frases para decirle EN VOZ ALTA al terminar: la nota (dicha con palabras, por ejemplo «catorce sobre veinte») y el consejo principal. Sin listas ni símbolos.`;
+- cierre: lo dice ${PROFESORES[op.nivel].nombre}, EN VOZ ALTA, al terminar: 2 o 3 frases con la nota (dicha con palabras, por ejemplo «catorce sobre veinte») y el consejo principal. Sin listas ni símbolos.
+- deliberacion: ${
+    op.panel
+      ? "de 4 a 6 frases cortas (máximo 18 palabras cada una) que los tres se dicen EN VOZ BAJA antes de dar la nota, como en una deliberación real: comentan algo concreto que respondió, una repregunta, cómo se defendió. Cada profesor habla al menos una vez y responde a lo que dijo el colega. NO digan la nota, ni números, ni si aprueba o desaprueba."
+      : "una lista vacía."
+  }`;
 }
