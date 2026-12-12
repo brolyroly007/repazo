@@ -2,6 +2,8 @@
 
 **Sube tu clase. Repasa solo lo que no entendiste.**
 
+Para estudiantes de colegio, instituto y universidad.
+
 Repazo convierte una clase en un ciclo de estudio completo. Siete agentes de IA trabajan juntos:
 escuchan o leen la clase, preparan tu material, te toman un simulacro con tiempo, lo corrigen,
 encuentran tus temas flojos y te arman un plan de repaso solo con ellos, agendado en tu calendario

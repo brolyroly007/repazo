@@ -35,7 +35,7 @@ const lectura = Literata({
 export const metadata: Metadata = {
   title: "Repazo · De tu clase a tu examen",
   description:
-    "Sube la grabación o el PDF de tu clase. Un equipo de agentes arma tus apuntes, te toma un simulacro, encuentra lo que no entendiste y agenda tu repaso hasta que lo domines.",
+    "Sube la grabación o el PDF de tu clase. Un equipo de agentes arma tus apuntes, te toma un simulacro, encuentra lo que no entendiste y agenda tu repaso hasta que lo domines. Para colegio, instituto y universidad.",
   applicationName: "Repazo",
 };
 
