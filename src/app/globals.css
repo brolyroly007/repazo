@@ -1,83 +1,233 @@
 @import "tailwindcss";
 
-@theme {
+/* Tono de los marcos: registrado para poder fundirse (transition) al cambiar de paso. */
+@property --tono {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fbeed2;
+}
+
+/* «static»: se emiten TODAS las variables, aunque solo se usen en estilos en línea
+   (style={{ background: "var(--color-coral-oscuro)" }}) que Tailwind no ve. */
+@theme static {
+  /* Papel y tinta */
   --color-papel: #fbf7ef;
   --color-papel-2: #f4ede0;
   --color-papel-3: #ebe2d1;
   --color-hoja: #fffdf9;
   --color-tinta: #1e1a16;
   --color-tinta-2: #3a332c;
-  --color-gris: #6f665b;
-  --color-gris-2: #9a9083;
-  --color-linea: rgb(30 26 22 / 0.09);
+  --color-gris: #6b6257; /* antes #6f665b */
+  --color-gris-2: #766c60; /* antes #9a9083 (no pasaba AA). SOLO sobre papel y hoja */
+  --color-linea: rgb(30 26 22 / 0.09); /* solo divisores internos y bordes de campos */
+  --color-linea-2: rgb(30 26 22 / 0.16);
+  --color-sobre-tinta: #e9e1d3; /* texto sobre tinta */
+  --color-sobre-tinta-2: #bdb4a7;
+  --color-marcador: rgb(229 164 54 / 0.42);
+  --color-previo: #e2d3b8; /* tramo «antes» en barras de dos tonos */
 
-  --color-mostaza: #e5a436;
-  --color-mostaza-suave: #fbeed2;
-  --color-coral: #ef6f57;
-  --color-coral-suave: #fde3dc;
-  --color-cielo: #3d8fd1;
-  --color-cielo-suave: #dceafa;
-  --color-salvia: #4fa67a;
-  --color-salvia-suave: #dcf0e4;
-  --color-lavanda: #8c7ae6;
-  --color-lavanda-suave: #e9e5fb;
-  --color-rosa: #e0699a;
-  --color-rosa-suave: #fbe1ec;
+  /* Agentes: color · suave · oscuro (texto AA) · fuerte (fondo con texto hoja) */
   --color-petroleo: #17635d;
   --color-petroleo-suave: #d6ebe8;
+  --color-petroleo-oscuro: #0f4541;
+  --color-coral: #ef6f57;
+  --color-coral-suave: #fde3dc;
+  --color-coral-oscuro: #9c3a26;
+  --color-coral-fuerte: #c2452e;
+  --color-coral-claro: #f59a86;
+  --color-cielo: #3d8fd1;
+  --color-cielo-suave: #dceafa;
+  --color-cielo-oscuro: #1f5a8c;
+  --color-mostaza: #e5a436;
+  --color-mostaza-suave: #fbeed2;
+  --color-mostaza-medio: #f6dca6;
+  --color-mostaza-oscuro: #8a5a00;
+  --color-pizarra: #46617d;
+  --color-pizarra-suave: #e1e7ee;
+  --color-pizarra-oscuro: #2c3e52;
+  --color-salvia: #4fa67a;
+  --color-salvia-suave: #dcf0e4;
+  --color-salvia-oscuro: #22573c;
+  --color-salvia-fuerte: #2d7350;
+  --color-rosa: #e0699a;
+  --color-rosa-suave: #fbe1ec;
+  --color-rosa-oscuro: #93325a;
+  --color-rosa-fuerte: #b8436f;
+  /* Compatibilidad: lo que quede escrito con lavanda se pinta pizarra */
+  --color-lavanda: #46617d;
+  --color-lavanda-suave: #e1e7ee;
 
+  /* Fuentes */
   --font-display: var(--fuente-display), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--fuente-texto), ui-sans-serif, system-ui, sans-serif;
+  --font-lectura: var(--fuente-lectura), Georgia, "Times New Roman", serif;
 
-  --shadow-suave: 0 1px 2px rgb(30 26 22 / 0.05), 0 4px 14px -4px rgb(30 26 22 / 0.08);
-  --shadow-media: 0 2px 6px rgb(30 26 22 / 0.05), 0 14px 36px -12px rgb(30 26 22 / 0.18);
-  --shadow-alta: 0 10px 30px -10px rgb(30 26 22 / 0.22), 0 30px 70px -24px rgb(30 26 22 / 0.28);
+  /* Escala (utilidades text-*) */
+  --text-seccion: clamp(2rem, 1.3rem + 2.2vw, 3.25rem); /* H2 de portada 32 → 52 */
+  --text-seccion--line-height: 1.08;
+  --text-seccion--letter-spacing: -0.03em;
+  --text-seccion--font-weight: 600;
+  --text-cierre: clamp(2.25rem, 1.3rem + 3vw, 4rem); /* 36 → 64 */
+  --text-cierre--line-height: 1.04;
+  --text-cierre--letter-spacing: -0.035em;
+  --text-cierre--font-weight: 600;
+  --text-clase: clamp(1.75rem, 1.3rem + 1.4vw, 2.75rem); /* H1 de la clase 28 → 44 */
+  --text-clase--line-height: 1.08;
+  --text-clase--letter-spacing: -0.025em;
+  --text-clase--font-weight: 600;
+  --text-panel: clamp(1.5rem, 1.25rem + 0.8vw, 2rem); /* H2 de panel 24 → 32 */
+  --text-panel--line-height: 1.15;
+  --text-panel--letter-spacing: -0.02em;
+  --text-panel--font-weight: 600;
+  --text-tarjeta: 1.25rem; /* 20 */
+  --text-tarjeta--line-height: 1.3;
+  --text-tarjeta--letter-spacing: -0.015em;
+  --text-tarjeta--font-weight: 600;
+  --text-bajada: clamp(1.0625rem, 0.95rem + 0.45vw, 1.25rem); /* 17 → 20 */
+  --text-bajada--line-height: 1.55;
+  --text-meta: 0.8125rem; /* 13 */
+  --text-meta--line-height: 1.4;
+  --text-rotulo: 0.75rem; /* 12, con la clase uppercase */
+  --text-rotulo--line-height: 1.3;
+  --text-rotulo--letter-spacing: 0.08em;
+  --text-rotulo--font-weight: 700;
+  --text-cifra-s: 1.375rem; /* 22 */
+  --text-cifra-s--line-height: 1;
+  --text-cifra-m: 2.125rem; /* 34 */
+  --text-cifra-m--line-height: 1;
+  --text-cifra-l: 3.5rem; /* 56 */
+  --text-cifra-l--line-height: 1;
+  --text-cifra-xl: clamp(4.5rem, 3.4rem + 3vw, 7rem); /* 72 → 112 */
+  --text-cifra-xl--line-height: 0.92;
 
-  --animate-aparecer: aparecer 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  --animate-brillo: brillo 1.6s ease-in-out infinite;
+  /* Sombras (teñidas de café, en capas; nunca negro puro) */
+  --shadow-suave: 0 1px 2px rgb(74 46 20 / 0.06), 0 4px 12px -4px rgb(74 46 20 / 0.1);
+  --shadow-flotante:
+    0 1px 1px rgb(74 46 20 / 0.06), 0 4px 8px -2px rgb(74 46 20 / 0.1),
+    0 18px 34px -14px rgb(74 46 20 / 0.28), 0 40px 70px -30px rgb(74 46 20 / 0.26);
+  --shadow-media: var(--shadow-flotante); /* compatibilidad */
+  --shadow-alta: 0 10px 30px -10px rgb(74 46 20 / 0.22), 0 30px 70px -24px rgb(74 46 20 / 0.3);
+  --shadow-hoja: 0 2px 6px rgb(74 46 20 / 0.06), 0 28px 56px -28px rgb(74 46 20 / 0.3);
+  --shadow-libro:
+    0 2px 3px -1px rgb(40 24 10 / 0.2), 0 12px 24px -8px rgb(40 24 10 / 0.3),
+    0 28px 44px -20px rgb(40 24 10 / 0.3);
+  --shadow-elevada: 0 22px 36px -16px rgb(74 46 20 / 0.4);
+  --shadow-boton:
+    inset 0 1px 0 rgb(255 255 255 / 0.14), 0 2px 4px rgb(30 26 22 / 0.18),
+    0 10px 22px -10px rgb(30 26 22 / 0.55);
+  --shadow-retrato:
+    0 1px 1px rgb(74 46 20 / 0.1), 0 3px 3px rgb(74 46 20 / 0.1),
+    0 8px 10px -4px rgb(74 46 20 / 0.18);
+  --drop-shadow-flotante: 0 10px 18px rgb(74 46 20 / 0.2);
+
+  /* Radios */
+  --radius-caja: 0.875rem; /* 14 */
+  --radius-tarjeta: 1.25rem; /* 20 */
+  --radius-marco: 1.75rem; /* 28 (24 bajo 640, ver .marco) */
+  --radius-cierre: 2.5rem; /* 40 (28 bajo 640) */
+
+  /* Anchos y cortes */
+  --breakpoint-3xl: 112rem; /* 1792: para 1920 */
+  --container-portada: 100rem; /* 1600: cabecera, hero, banda del equipo */
+  --container-contenido: 82rem; /* 1312: secciones de la portada */
+  --container-espacio: 92rem; /* 1472: espacio de la clase */
+  --container-lectura: 46rem; /* 736: hojas de lectura */
+
+  /* Curvas */
+  --ease-salida: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-larga: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-rebote: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-trazo: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
+/* Animaciones de UNA vez. El retraso se pasa con style={{ "--retraso": "300ms" }}
+   o con la utilidad [--retraso:300ms] en el MISMO elemento (o en un padre: se hereda).
+   «inline» a propósito: la utilidad animate-* lleva el valor escrito, así var(--retraso)
+   se resuelve en el elemento animado y no en :root (donde siempre valdría 0). */
+@theme inline {
+  --animate-aparecer: aparecer 420ms var(--ease-salida) var(--retraso, 0ms) both;
+  --animate-revelar: revelar 900ms var(--ease-salida) var(--retraso, 0ms) both;
+  --animate-crecer-x: crecer-x 900ms var(--ease-salida) var(--retraso, 0ms) both;
+  --animate-crecer-y: crecer-y 900ms var(--ease-salida) var(--retraso, 0ms) both;
+  --animate-pop: pop 520ms var(--ease-rebote) var(--retraso, 0ms) both;
+  --animate-desapilar: desapilar 1100ms var(--ease-larga) var(--retraso, 0ms) both;
+  --animate-pintar: pintar 1600ms var(--ease-trazo) var(--retraso, 0ms) both;
+  --animate-trazo: trazo 900ms var(--ease-trazo) var(--retraso, 250ms) both;
+  --animate-anillo: trazo 1200ms var(--ease-salida) var(--retraso, 0ms) both;
+  --animate-sello: sello 650ms var(--ease-rebote) var(--retraso, 0ms) both;
+  --animate-destello: destello 1400ms ease-out var(--retraso, 0ms) both;
+}
+
+/* REGLA DE ORO DE LOS KEYFRAMES: solo definen el punto de partida («from»), así
+   terminan en el estilo real del elemento (su giro, su ancho, su valor). Usan las
+   propiedades sueltas translate/scale/rotate, que no pisan un rotate-[…] estático. */
 @keyframes aparecer {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    translate: 0 8px;
   }
 }
-
-@keyframes brillo {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
+@keyframes revelar {
+  from {
+    opacity: 0;
+    translate: 0 24px;
   }
 }
-
+@keyframes crecer-x {
+  from {
+    scale: 0 1;
+  }
+} /* con origin-left */
+@keyframes crecer-y {
+  from {
+    scale: 1 0;
+  }
+} /* con origin-bottom */
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@keyframes desapilar {
+  from {
+    translate: var(--desde-x, 0px) var(--desde-y, 0px);
+    rotate: 0deg;
+  }
+}
+@keyframes pintar {
+  from {
+    background-size: 0% 100%;
+  }
+}
 @keyframes trazo {
   from {
     stroke-dashoffset: 1;
   }
-  to {
-    stroke-dashoffset: 0;
+} /* trazos con pathLength="1" */
+@keyframes sello {
+  0% {
+    opacity: 0;
+    scale: 1.6;
+    rotate: -20deg;
   }
-}
-
-@keyframes puntos {
-  0%,
-  80%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.35;
-  }
-  40% {
-    transform: translateY(-3px);
+  65% {
     opacity: 1;
+    scale: 0.94;
   }
 }
+@keyframes destello {
+  from {
+    background-color: var(--color-mostaza-suave);
+  }
+}
+@keyframes cabecera-fondo {
+  to {
+    background-color: rgb(251 247 239 / 0.82);
+    backdrop-filter: blur(16px);
+  }
+}
+/* Se BORRARON: brillo, puntos y llenar (eran bucles o se reemplazan). */
 
 html {
   background: var(--color-papel);
@@ -90,78 +240,218 @@ body {
   background-color: var(--color-papel);
   background-image:
     radial-gradient(1200px 520px at 85% -10%, rgb(229 164 54 / 0.13), transparent 60%),
-    radial-gradient(900px 480px at -10% 10%, rgb(61 143 209 / 0.08), transparent 60%),
+    radial-gradient(900px 480px at -10% 8%, rgb(214 235 232 / 0.55), transparent 60%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.1 0 0 0 0 0.08 0 0 0 0.035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-attachment: fixed;
+  /* SIN background-attachment: fixed (hacía pesado el scroll en el celular). Para que
+     la luz siga arriba como antes, los dos radiales se calculan en una franja de 960 px. */
+  background-size: 100% 960px, 100% 960px, 160px 160px;
+  background-repeat: no-repeat, no-repeat, repeat;
 }
 
 ::selection {
-  background: rgb(229 164 54 / 0.35);
+  background: var(--color-marcador);
 }
 
+/* Foco SIN border-radius: el contorno sigue la forma del elemento. */
 :focus-visible {
-  outline: 2px solid var(--color-tinta);
-  outline-offset: 2px;
-  border-radius: 8px;
+  outline: 2.5px solid var(--color-tinta);
+  outline-offset: 3px;
+}
+.sobre-oscuro :focus-visible,
+.sobre-oscuro:focus-visible {
+  outline-color: var(--color-hoja);
 }
 
-.titulo {
-  font-family: var(--font-display);
-  letter-spacing: -0.025em;
-}
-
-.esqueleto {
-  background: linear-gradient(90deg, #efe7d8 0%, #f8f3ea 50%, #efe7d8 100%);
-  background-size: 200% 100%;
-  animation: var(--animate-brillo);
-  border-radius: 8px;
-}
-
-.puntos-escribiendo span {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  border-radius: 9999px;
-  background: currentColor;
-  animation: puntos 1.1s infinite ease-in-out;
-}
-.puntos-escribiendo span:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.puntos-escribiendo span:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-@keyframes llenar {
-  from {
-    transform: scaleX(0);
+/* En la capa base para que las utilidades (scroll-mt-*, whitespace-nowrap, truncate…) les
+   ganen. Solo «text-wrap-style»: el atajo «text-wrap» reiniciaría el modo a «wrap» y rompería
+   whitespace-nowrap/truncate en un <p> y el nowrap heredado de un padre. */
+@layer base {
+  section[id] {
+    scroll-margin-top: 88px;
   }
-  to {
-    transform: scaleX(1);
+  p,
+  li {
+    text-wrap-style: pretty;
   }
 }
 
-.trazo-mano {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: trazo 900ms 250ms cubic-bezier(0.6, 0.1, 0.2, 1) forwards;
+@layer components {
+  .titulo {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    text-wrap-style: balance;
+  }
+  .cifra {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-stretch: 84%;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .lectura {
+    font-family: var(--font-lectura);
+    font-optical-sizing: auto;
+    font-style: normal;
+    font-weight: 400;
+    font-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+    line-height: 1.7;
+  }
+  .lectura-grande {
+    font-family: var(--font-lectura);
+    font-optical-sizing: auto;
+    font-style: normal;
+    font-weight: 500;
+    font-size: clamp(1.1875rem, 1rem + 0.7vw, 1.4375rem);
+    line-height: 1.5;
+    letter-spacing: -0.01em;
+  }
+
+  /* Marcos de color que se funden hacia el papel. Sin padding: lo pone quien lo usa. */
+  .marco {
+    border-radius: var(--radius-marco);
+    background-image: linear-gradient(
+      180deg,
+      var(--tono) 0%,
+      var(--tono) 14%,
+      color-mix(in oklab, var(--tono) 50%, var(--color-papel)) 52%,
+      var(--color-papel) 100%
+    );
+    transition: --tono 600ms ease;
+  }
+  .marco-diagonal {
+    border-radius: var(--radius-marco);
+    background-image: linear-gradient(
+      150deg,
+      var(--tono) 6%,
+      color-mix(in oklab, var(--tono) 45%, var(--color-papel)) 45%,
+      var(--color-papel) 88%
+    );
+    transition: --tono 600ms ease;
+  }
+  @media (width < 40rem) {
+    .marco,
+    .marco-diagonal {
+      border-radius: 24px;
+    }
+  }
+
+  /* Luz cálida detrás del hero: mostaza + petróleo-suave (los colores del logo). */
+  .resplandor {
+    position: relative;
+    isolation: isolate;
+  }
+  .resplandor::before {
+    content: "";
+    position: absolute;
+    inset: -6% -4%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(42% 46% at 72% 38%, rgb(229 164 54 / 0.45), transparent 70%),
+      radial-gradient(40% 50% at 22% 64%, rgb(214 235 232 / 0.95), transparent 72%),
+      radial-gradient(28% 32% at 90% 80%, rgb(239 111 87 / 0.16), transparent 70%);
+  } /* sin filter: blur (pesa al hacer scroll); los radiales ya son suaves */
+
+  .banda-tinta {
+    background:
+      radial-gradient(70% 60% at 50% 0%, rgb(229 164 54 / 0.26), transparent 72%),
+      var(--color-tinta);
+    color: var(--color-hoja);
+  }
+
+  /* Cabecera que gana vidrio al bajar (scroll-driven, sin JS). */
+  .cabecera-vidrio {
+    background: transparent;
+  }
+  @supports (animation-timeline: scroll()) {
+    .cabecera-vidrio {
+      animation: cabecera-fondo linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 96px;
+    }
+  }
+  @supports not (animation-timeline: scroll()) {
+    .cabecera-vidrio {
+      background: rgb(251 247 239 / 0.82);
+      backdrop-filter: blur(16px);
+    }
+  }
+
+  /* Termina dibujado. El valor va escrito (no var(--animate-trazo)) para que
+     --retraso se lea en el propio trazo. */
+  .trazo-mano {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    animation: trazo 900ms var(--ease-trazo) var(--retraso, 250ms) both;
+  }
+  .barra-llena {
+    transform-origin: left center;
+    animation: crecer-x 900ms var(--ease-salida) var(--retraso, 0ms) both;
+  }
+
+  /* QUIETOS: se conservan solo para no romper importaciones. */
+  .esqueleto {
+    background: rgb(235 226 209 / 0.7);
+    border-radius: 8px;
+  }
+  .puntos-escribiendo span {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-radius: 9999px;
+    background: currentColor;
+  }
+  .puntos-escribiendo span:nth-child(2) {
+    opacity: 0.55;
+  }
+  .puntos-escribiendo span:nth-child(3) {
+    opacity: 0.25;
+  }
+
+  .barra-fina::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .barra-fina::-webkit-scrollbar-thumb {
+    background: rgb(30 26 22 / 0.12);
+    border-radius: 9999px;
+  }
+  .sin-barra {
+    scrollbar-width: none;
+  }
+  .sin-barra::-webkit-scrollbar {
+    display: none;
+  }
+
+  .texto-clase p + p {
+    margin-top: 0.85em;
+  }
 }
 
-.barra-llena {
-  transform-origin: left center;
-  animation: llenar 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+/* SIN capa, a propósito (tienen que ganar): */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  [data-aparecer=""] *,
+  [data-aparecer="esperando"] * {
+    animation-play-state: paused !important;
+  }
+  [data-aparecer="esperando"] {
+    opacity: 0;
+    translate: 0 24px;
+  }
+  [data-aparecer="visto"] {
+    animation: revelar 900ms var(--ease-salida) var(--retraso, 0ms) both;
+  }
 }
 
-.texto-clase p + p {
-  margin-top: 0.85em;
+/* Modo examen (contrato E ↔ G, §8.6) */
+.espacio:has([data-rindiendo]) .oculto-en-examen {
+  display: none !important;
 }
-
-.barra-fina::-webkit-scrollbar {
-  width: 8px;
-}
-.barra-fina::-webkit-scrollbar-thumb {
-  background: rgb(30 26 22 / 0.12);
-  border-radius: 9999px;
+.espacio:has([data-rindiendo]) .rejilla-espacio {
+  grid-template-columns: minmax(0, 860px);
+  justify-content: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -169,7 +459,13 @@ body {
   *::before,
   *::after {
     animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
+  }
+  .cabecera-vidrio {
+    animation: none !important;
+    background: rgb(251 247 239 / 0.82);
+    backdrop-filter: blur(16px);
   }
 }

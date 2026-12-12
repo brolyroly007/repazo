@@ -1,125 +1,349 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useAgentesActivos, zona } from "@/lib/cliente/conductor";
 import { ahoraEn, horaLegible } from "@/lib/fechas";
-import type { ActividadAgente, AgenteId, Clase } from "@/lib/tipos";
-import { AGENTES, Avatar, ORDEN_AGENTES } from "../agentes";
-import { Escribiendo, Icono, cx } from "../ui";
+import { PASOS, type AgenteId, type Clase, type Paso } from "@/lib/tipos";
+import { AGENTES, ORDEN_AGENTES } from "../agentes";
+import { LineaMovimiento, TarjetaDecision, fraccionDe, ultimoDe } from "../agentes-piezas";
+import type { ResumenClase } from "../estadoClase";
+import { ETIQUETA_PASO } from "../estadoClase";
+import { RetratoAgente } from "../RetratoAgente";
+import { AnilloAvance, Marco, Pestanas, Rotulo, Tarjeta, cx, estiloBoton, idPanel, idPestana, numeroEs, plural } from "../ui";
+
+/*
+ * Tu equipo (SPEC §8.4): quién trabaja ahora, qué te toca a ti y lo que decidió cada agente
+ * con su porqué. Desde 1024 vive fijo en la columna derecha; debajo, se abre desde la tira.
+ */
+
+const VISIBLES_DECISIONES = 6;
+const VISIBLES_TODO = 14;
+
+/** «Ir al simulacro», «Ir al plan de repaso»… */
+const IR_A: Record<Paso, string> = {
+  captura: "Ir a tu clase",
+  material: "Ir al material",
+  simulacro: "Ir al simulacro",
+  diagnostico: "Ir al diagnóstico",
+  repaso: "Ir al plan de repaso",
+  reevaluacion: "Ir a la reevaluación",
+};
 
 function hora(iso: string): string {
-  return horaLegible(ahoraEn(zona(), new Date(iso)));
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return horaLegible(ahoraEn(zona(), d));
 }
 
-function ultimoDe(c: Clase, id: AgenteId): ActividadAgente | undefined {
-  for (let i = c.actividad.length - 1; i >= 0; i--) if (c.actividad[i].agente === id) return c.actividad[i];
-  return undefined;
-}
+type Estado = "trabajando" | "ciclo" | "error" | "teToca" | "espera";
 
-function Movimiento({ a }: { a: ActividadAgente }) {
-  const info = AGENTES[a.agente];
-  if (a.tipo === "decision") {
-    return (
-      <li className="animate-aparecer rounded-2xl p-3.5" style={{ background: info.suave }}>
-        <div className="flex items-center gap-2">
-          <Avatar id={a.agente} tamano={26} />
-          <span className="text-xs font-bold uppercase tracking-wider" style={{ color: info.oscuro }}>
-            {info.nombre} decidió
-          </span>
-        </div>
-        <p className="mt-2 text-[14px] font-semibold leading-snug text-tinta">{a.msg}</p>
-        {a.detalle && (
-          <p className="mt-1 text-[13px] leading-snug text-tinta-2">
-            <span className="font-semibold">Por qué: </span>
-            {a.detalle}
-          </p>
-        )}
-      </li>
-    );
-  }
+const CHIP: Record<Estado, string> = {
+  trabajando: "bg-tinta text-hoja",
+  ciclo: "bg-salvia-suave text-salvia-oscuro",
+  error: "bg-coral-suave text-coral-oscuro",
+  teToca: "bg-mostaza-suave text-mostaza-oscuro",
+  espera: "bg-papel-2 text-gris",
+};
+
+export function Equipo({
+  clase,
+  teToca,
+  onIr,
+}: {
+  clase: Clase;
+  teToca?: ResumenClase["teToca"];
+  onIr?: (p: Paso) => void;
+}) {
+  const activos = useAgentesActivos(clase.id);
+  const idBase = useId();
+  const [pestana, setPestana] = useState<"decisiones" | "todo" | null>(null);
+  const [todasDecisiones, setTodasDecisiones] = useState(false);
+  const [todoCompleto, setTodoCompleto] = useState(false);
+  // Lo que ya estaba al abrir la clase no destella; lo que llega con la página abierta, sí.
+  const [conocidas] = useState(() => new Set(clase.actividad.map((a) => a.id)));
+
+  const movimientos = [...clase.actividad].reverse();
+  const decisiones = movimientos.filter((a) => a.tipo === "decision");
+  const pasoConError = PASOS.find((p) => clase.pasos[p] === "error");
+  const cicloCompleto = clase.pasos.reevaluacion === "listo" && !!clase.ajuste;
+  const reevaluacion = [...clase.intentos].reverse().find((i) => i.tipo === "reevaluacion" && i.correccion);
+  const simulacro = [...clase.intentos].reverse().find((i) => i.tipo === "simulacro" && i.correccion);
+
+  const estado: Estado = activos.length
+    ? "trabajando"
+    : cicloCompleto
+      ? "ciclo"
+      : pasoConError
+        ? "error"
+        : teToca
+          ? "teToca"
+          : "espera";
+  const textoChip = {
+    trabajando: `${numeroEs(activos.length)} trabajando`,
+    ciclo: "Ciclo completo",
+    error: "Hubo un problema",
+    teToca: "Te toca a ti",
+    espera: "En espera",
+  }[estado];
+
+  const valor = pestana ?? (decisiones.length ? "decisiones" : "todo");
+  const listaDecisiones = todasDecisiones ? decisiones : decisiones.slice(0, VISIBLES_DECISIONES);
+  const listaTodo = todoCompleto ? movimientos : movimientos.slice(0, VISIBLES_TODO);
+
   return (
-    <li className="flex animate-aparecer gap-2.5">
-      <Avatar id={a.agente} tamano={26} className="mt-0.5" />
-      <div className="min-w-0 flex-1">
-        <p className="text-[13px] leading-snug">
-          <span className="font-semibold" style={{ color: info.oscuro }}>
-            {info.nombre}
-          </span>{" "}
-          <span className={cx(a.tipo === "error" ? "text-[#a3361f]" : "text-tinta-2")}>{a.msg}</span>
-        </p>
-        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-          {a.tipo === "herramienta" && a.detalle && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-papel-2 px-2 py-0.5 text-[11px] font-semibold text-tinta-2">
-              <Icono nombre="chispa" tamano={11} /> {a.detalle}
-            </span>
+    <Marco
+      tono="var(--color-petroleo-suave)"
+      className="flex flex-col p-5 lg:sticky lg:top-[156px] lg:max-h-[calc(100dvh-172px)] xl:top-[140px] xl:max-h-[calc(100dvh-156px)]"
+    >
+      {/* 1 · Cabecera */}
+      <div className="flex shrink-0 items-center justify-between gap-3">
+        <h2 className="titulo text-tarjeta text-tinta">Tu equipo</h2>
+        <span
+          key={estado}
+          className={cx(
+            "inline-flex h-7 shrink-0 animate-pop items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold leading-none",
+            CHIP[estado],
           )}
-          <span className="text-[11px] text-gris-2">{hora(a.en)}</span>
-        </div>
+        >
+          {estado === "trabajando" && <span aria-hidden className="size-1.5 rounded-full bg-mostaza" />}
+          {textoChip}
+        </span>
       </div>
+
+      {/* 2 · Caja explicativa (nadie trabaja) */}
+      {!activos.length && (cicloCompleto || pasoConError || teToca) && (
+        <Tarjeta className="mt-4 shrink-0 p-4">
+          {cicloCompleto ? (
+            <>
+              <p className="text-[15px] font-semibold leading-[22px] text-tinta">Ya puedes rendir tu examen.</p>
+              {simulacro?.correccion && reevaluacion?.correccion && (
+                <p className="mt-1 text-[14px] leading-5 text-tinta-2">
+                  De {numeroEs(simulacro.correccion.nota20)} a{" "}
+                  <b className="font-semibold text-salvia-oscuro">{numeroEs(reevaluacion.correccion.nota20)}</b> en tu
+                  reevaluación.
+                </p>
+              )}
+            </>
+          ) : pasoConError ? (
+            <>
+              <p className="text-[15px] font-semibold leading-[22px] text-tinta">
+                Algo falló en «{ETIQUETA_PASO[pasoConError].largo}»
+              </p>
+              <p className="mt-1 text-[14px] leading-5 text-tinta-2">Ábrelo para ver qué pasó y cómo seguir.</p>
+              {onIr && (
+                <button type="button" onClick={() => onIr(pasoConError)} className={cx(estiloBoton("suave", "sm"), "mt-3")}>
+                  {IR_A[pasoConError]}
+                </button>
+              )}
+            </>
+          ) : teToca ? (
+            <>
+              <p className="text-[15px] font-semibold leading-[22px] text-tinta">{teToca.titulo}</p>
+              <p className="mt-1 text-[14px] leading-5 text-tinta-2">{teToca.detalle}</p>
+              {onIr && (
+                <button type="button" onClick={() => onIr(teToca.paso)} className={cx(estiloBoton("suave", "sm"), "mt-3")}>
+                  {IR_A[teToca.paso]}
+                </button>
+              )}
+            </>
+          ) : null}
+        </Tarjeta>
+      )}
+
+      {/* 3 · Los 7 retratos */}
+      <ul className="mt-4 grid shrink-0 grid-cols-7 justify-items-center gap-1.5">
+        {ORDEN_AGENTES.map((id) => (
+          <RetratoFila key={id} id={id} clase={clase} activo={activos.includes(id)} />
+        ))}
+      </ul>
+
+      {/* 4 · Ahora */}
+      {activos.length > 0 && (
+        <div className="mt-5 shrink-0">
+          <Rotulo color="var(--color-petroleo-oscuro)">Ahora</Rotulo>
+          {activos.map((id) => (
+            <Ahora key={id} id={id} clase={clase} />
+          ))}
+        </div>
+      )}
+
+      {/* 5 · Decisiones / Todo */}
+      {movimientos.length === 0 ? (
+        <p className="mt-5 text-[14px] leading-5 text-gris">Aquí verás cada paso y cada decisión del equipo.</p>
+      ) : (
+        <>
+          <Pestanas
+            etiqueta="Lo que hizo tu equipo"
+            idBase={idBase}
+            tamano="sm"
+            claro
+            className="mt-5 shrink-0 sm:w-full!"
+            opciones={[
+              { id: "decisiones", texto: "Decisiones", cuenta: decisiones.length },
+              { id: "todo", texto: "Todo", cuenta: movimientos.length },
+            ]}
+            valor={valor}
+            onCambio={(id) => setPestana(id === "todo" ? "todo" : "decisiones")}
+          />
+          {/* El panel de la pestaña que no se ve existe vacío: su aria-controls no queda colgando. */}
+          <div
+            role="tabpanel"
+            hidden
+            id={idPanel(idBase, valor === "todo" ? "decisiones" : "todo")}
+            aria-labelledby={idPestana(idBase, valor === "todo" ? "decisiones" : "todo")}
+          />
+          <div
+            role="tabpanel"
+            id={idPanel(idBase, valor)}
+            aria-labelledby={idPestana(idBase, valor)}
+            className="barra-fina -mx-2 mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-2 pt-1 lg:pb-6 lg:[mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)]"
+          >
+            {valor === "decisiones" ? (
+              decisiones.length === 0 ? (
+                <p className="text-[14px] leading-5 text-gris">
+                  Todavía no hay decisiones. Cuando el equipo decida algo, aquí verás qué y por qué.
+                </p>
+              ) : (
+                <>
+                  <ul className="space-y-3">
+                    {listaDecisiones.map((d) => (
+                      <li key={d.id}>
+                        <TarjetaDecision
+                          agente={d.agente}
+                          que={d.msg}
+                          porQue={d.detalle}
+                          hora={hora(d.en)}
+                          nueva={!conocidas.has(d.id)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                  {decisiones.length > VISIBLES_DECISIONES && (
+                    <button
+                      type="button"
+                      onClick={() => setTodasDecisiones(!todasDecisiones)}
+                      aria-expanded={todasDecisiones}
+                      className={cx(estiloBoton("fantasma", "sm"), "mt-2 -ml-2")}
+                    >
+                      {todasDecisiones
+                        ? "Ver menos"
+                        : decisiones.length === 1
+                          ? "Ver la decisión"
+                          : `Ver las ${numeroEs(decisiones.length)} decisiones`}
+                    </button>
+                  )}
+                </>
+              )
+            ) : (
+              <>
+                <ul className="space-y-3.5">
+                  {listaTodo.map((m) => (
+                    <li key={m.id}>
+                      <LineaMovimiento mov={m} />
+                    </li>
+                  ))}
+                </ul>
+                {movimientos.length > VISIBLES_TODO && (
+                  <button
+                    type="button"
+                    onClick={() => setTodoCompleto(!todoCompleto)}
+                    aria-expanded={todoCompleto}
+                    className={cx(estiloBoton("fantasma", "sm"), "mt-2 -ml-2")}
+                  >
+                    {todoCompleto
+                      ? "Ver menos"
+                      : movimientos.length === 1
+                        ? "Ver el movimiento"
+                        : `Ver los ${plural(movimientos.length, "movimiento", "movimientos")}`}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </Marco>
+  );
+}
+
+/* ---------- Piezas ---------- */
+
+function RetratoFila({ id, clase, activo }: { id: AgenteId; clase: Clase; activo: boolean }) {
+  const a = AGENTES[id];
+  const ultimo = ultimoDe(clase, id);
+  const frac = activo ? fraccionDe(ultimo?.msg) : null;
+  const error = !activo && ultimo?.tipo === "error";
+  const estado = activo ? "trabajando" : error ? "tuvo un problema" : ultimo ? "listo" : "sin empezar";
+  const comun = {
+    id,
+    encuadre: "busto" as const,
+    activo,
+    progreso: frac ? frac.hecho / frac.total : null,
+    listo: !activo && !error && !!ultimo,
+    error,
+    apagado: !activo && !ultimo,
+  };
+  return (
+    <li title={`${a.nombre}: ${estado}`} className="grid place-items-center">
+      {/* 36 px bajo 640 y entre 1024 y 1279 (columnas angostas), 40 px en lo demás */}
+      <span className="inline-flex sm:hidden lg:inline-flex xl:hidden">
+        <RetratoAgente {...comun} tamano={36} />
+      </span>
+      <span className="hidden sm:inline-flex lg:hidden xl:inline-flex">
+        <RetratoAgente {...comun} tamano={40} />
+      </span>
+      <span className="sr-only">
+        {a.nombre}: {estado}
+      </span>
     </li>
   );
 }
 
-/** El equipo de agentes: quién está trabajando ahora y todo lo que hicieron (con sus decisiones). */
-export function Equipo({ clase }: { clase: Clase }) {
-  const activos = useAgentesActivos(clase.id);
-  const [todo, setTodo] = useState(false);
-  const movimientos = [...clase.actividad].reverse();
-  const visibles = todo ? movimientos : movimientos.slice(0, 14);
-  const decisiones = clase.actividad.filter((a) => a.tipo === "decision").length;
-
+function Ahora({ id, clase }: { id: AgenteId; clase: Clase }) {
+  const a = AGENTES[id];
+  const msg = ultimoDe(clase, id)?.msg;
+  const frac = fraccionDe(msg);
   return (
-    <div className="overflow-hidden rounded-3xl bg-hoja shadow-media ring-1 ring-linea">
-      <div className="border-b border-linea px-5 pb-4 pt-5">
-        <div className="flex items-center justify-between">
-          <p className="titulo text-lg font-bold">Tu equipo</p>
-          <span className="text-xs font-semibold text-gris">
-            {activos.length ? `${activos.length} trabajando` : "En espera"}
+    <Tarjeta className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3.5 p-4">
+      <RetratoAgente id={id} tamano={44} activo progreso={frac ? frac.hecho / frac.total : null} className="mt-0.5" />
+      {/* El chip solo va si cabe junto al nombre (columna ≥ 12rem): así las tarjetas de «Ahora»
+          miden lo mismo y nunca hay un chip que baja a otra línea en una y en la otra no. */}
+      <div className="@container min-w-0">
+        <p className="flex items-center gap-2">
+          <span className="truncate text-[15px] font-semibold leading-6" style={{ color: a.oscuro }}>
+            {a.nombre}
           </span>
+          <span
+            className="hidden h-6 shrink-0 items-center rounded-full px-2.5 text-[12px] font-semibold leading-none @min-[12rem]:inline-flex"
+            style={{ background: a.suave, color: a.oscuro }}
+          >
+            Trabajando
+          </span>
+        </p>
+        <div aria-live="polite">
+          {msg && (
+            <p key={msg} className="mt-1 animate-aparecer text-[15px] leading-[22px] text-tinta-2">
+              {msg}
+            </p>
+          )}
         </div>
-        <ul className="mt-4 space-y-2.5">
-          {ORDEN_AGENTES.map((id) => {
-            const activo = activos.includes(id);
-            const ultimo = ultimoDe(clase, id);
-            const info = AGENTES[id];
-            return (
-              <li key={id} className="flex items-center gap-3">
-                <Avatar id={id} tamano={34} activo={activo} />
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 text-sm font-semibold leading-tight">
-                    {info.nombre}
-                    {activo && <Escribiendo className="text-gris" />}
-                  </p>
-                  <p className={cx("truncate text-xs leading-snug", activo ? "text-tinta-2" : "text-gris-2")}>
-                    {activo ? (ultimo?.msg ?? "Trabajando…") : ultimo ? (ultimo.tipo === "error" ? "Tuvo un problema" : "Listo") : info.rol}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
       </div>
-
-      <div className="px-5 py-4">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-semibold">Lo que van haciendo</p>
-          {decisiones > 0 && <span className="text-xs text-gris">{decisiones} decisiones</span>}
-        </div>
-        {movimientos.length === 0 ? (
-          <p className="mt-3 text-sm text-gris">Aquí verás cada paso y cada decisión del equipo.</p>
-        ) : (
-          <ul className="barra-fina mt-3 max-h-[560px] space-y-3 overflow-y-auto pr-1">
-            {visibles.map((a) => (
-              <Movimiento key={a.id} a={a} />
-            ))}
-          </ul>
-        )}
-        {movimientos.length > 14 && (
-          <button type="button" onClick={() => setTodo(!todo)} className="mt-3 text-sm font-semibold text-petroleo hover:underline">
-            {todo ? "Ver menos" : `Ver todo (${movimientos.length})`}
-          </button>
-        )}
-      </div>
-    </div>
+      {frac ? (
+        <AnilloAvance
+          valor={frac.hecho / frac.total}
+          etiqueta={`${frac.hecho} de ${frac.total}`}
+          tamano={36}
+          grosor={4}
+          color={a.color}
+          fondo="var(--color-papel-2)"
+        >
+          <span className="cifra text-[10px] text-tinta">
+            {frac.hecho}/{frac.total}
+          </span>
+        </AnilloAvance>
+      ) : (
+        <span />
+      )}
+    </Tarjeta>
   );
 }

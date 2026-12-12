@@ -1,29 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cargarClase, useClase } from "@/lib/cliente/almacen";
-import { revisarInterrumpidos, ultimoIntento, useAgentesActivos, zona } from "@/lib/cliente/conductor";
-import { diasEntre, fechaLegible, hoyEn } from "@/lib/fechas";
-import { PASOS, type AgenteId, type Clase, type Paso } from "@/lib/tipos";
-import { AGENTES, Avatar } from "../agentes";
+import { revisarInterrumpidos, ultimoIntento, useAgentesActivos } from "@/lib/cliente/conductor";
+import type { Clase, Paso } from "@/lib/tipos";
+import { ETIQUETA_PASO, resumenClase } from "../estadoClase";
 import { IlusCuadernoVacio } from "../ilustraciones";
-import { Logo } from "../marca";
-import { Escribiendo, Esqueleto, Icono, cx, estiloBoton } from "../ui";
+import { useMovimientoReducido } from "../movimiento";
+import { Marco, cx, estiloBoton } from "../ui";
 import { Equipo } from "./Equipo";
+import { CabeceraClase } from "./marco/CabeceraClase";
+import { RielPasos } from "./marco/RielPasos";
+import { TiraEquipo } from "./marco/TiraEquipo";
 import { PanelCaptura } from "./PanelCaptura";
 import { PanelDiagnostico, PanelReevaluacion, PanelSimulacro } from "./PanelEvaluacion";
 import { PanelMaterial } from "./PanelMaterial";
 import { PanelPlan } from "./PanelPlan";
 
-const ETAPAS: Record<Paso, { titulo: string; agente: AgenteId }> = {
-  captura: { titulo: "Tu clase", agente: "transcriptor" },
-  material: { titulo: "Material", agente: "redactor" },
-  simulacro: { titulo: "Simulacro", agente: "examinador" },
-  diagnostico: { titulo: "Diagnóstico", agente: "corrector" },
-  repaso: { titulo: "Plan de repaso", agente: "planificador" },
-  reevaluacion: { titulo: "Reevaluación", agente: "orquestador" },
-};
+/*
+ * Espacio de una clase (SPEC §8): cabecera teñida del paso que se ve, riel de pasos que flota
+ * sobre su borde, el panel del paso y el equipo (columna fija desde 1024; tira desplegable
+ * debajo del riel en pantallas más chicas).
+ * Contrato del modo examen (§8.6): `espacio` en <main>, `rejilla-espacio` en la rejilla y
+ * `oculto-en-examen` en el riel, la tira, la columna del equipo y las cifras de la cabecera.
+ */
+
+const MAIN = "espacio mx-auto w-full max-w-espacio flex-1 px-3 pb-24 sm:px-6 xl:px-8";
 
 function pasoSugerido(c: Clase): Paso {
   if (c.pasos.captura !== "listo") return "captura";
@@ -35,106 +38,38 @@ function pasoSugerido(c: Clase): Paso {
   return "repaso";
 }
 
-function Ciclo({ clase, mostrada, onIr }: { clase: Clase; mostrada: Paso; onIr: (p: Paso) => void }) {
-  return (
-    <nav aria-label="Pasos" className="barra-fina -mx-5 overflow-x-auto px-5 pb-2 sm:mx-0 sm:px-0">
-      <ol className="flex min-w-[640px] items-start">
-        {PASOS.map((p, i) => {
-          const estado = clase.pasos[p];
-          const info = AGENTES[ETAPAS[p].agente];
-          const activa = p === mostrada;
-          return (
-            <li key={p} className="relative flex flex-1 flex-col items-center">
-              {i > 0 && (
-                <span
-                  className="absolute right-1/2 top-[22px] h-[3px] w-full -translate-x-[22px] rounded-full"
-                  style={{ background: clase.pasos[PASOS[i - 1]] === "listo" ? info.color : "#E6DCCB" }}
-                  aria-hidden
-                />
-              )}
-              <button type="button" onClick={() => onIr(p)} className="group relative z-10 flex flex-col items-center gap-2 px-1" aria-current={activa ? "step" : undefined}>
-                <span
-                  className={cx(
-                    "grid h-11 w-11 place-items-center rounded-full text-sm font-bold transition duration-200",
-                    activa ? "scale-110 shadow-media" : "group-hover:scale-105",
-                  )}
-                  style={{
-                    background: estado === "listo" ? info.color : estado === "error" ? "#FDE3DC" : activa ? "#1E1A16" : "#FFFDF9",
-                    color: estado === "listo" || activa ? "#FFFDF9" : estado === "error" ? "#9C3A26" : "#6F665B",
-                    boxShadow: activa ? `0 0 0 3px #FBF7EF, 0 0 0 5px ${estado === "listo" ? info.color : "#1E1A16"}` : "inset 0 0 0 1.5px rgb(30 26 22 / 0.12)",
-                  }}
-                >
-                  {estado === "listo" ? (
-                    <Icono nombre="check" tamano={18} />
-                  ) : estado === "en_curso" ? (
-                    <Escribiendo />
-                  ) : estado === "error" ? (
-                    "!"
-                  ) : (
-                    i + 1
-                  )}
-                </span>
-                <span className={cx("whitespace-nowrap text-[13px]", activa ? "font-bold text-tinta" : "font-medium text-gris")}>{ETAPAS[p].titulo}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
+/**
+ * Si el inicio del panel quedó arriba (fuera de la vista o bajo la cabecera y el riel fijos),
+ * lo trae a la vista. Se mide la rejilla y no el panel: el panel recién montado entra con
+ * `animate-aparecer` (translate 8 px) y quedaría 8 px más arriba, pegado bajo el riel.
+ */
+function subirAlPanel(el: HTMLElement | null, reducido: boolean) {
+  if (!el) return;
+  const arriba = (el.parentElement ?? el).getBoundingClientRect().top;
+  const margen = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+  if (arriba < margen - 1) {
+    window.scrollTo({ top: window.scrollY + arriba - margen, behavior: reducido ? "auto" : "smooth" });
+  }
 }
 
-function Cabecera({ clase }: { clase: Clase }) {
-  const dias = diasEntre(hoyEn(zona()), clase.fechaExamen);
-  const cuando = dias < 0 ? "ya pasó" : dias === 0 ? "es hoy" : dias === 1 ? "es mañana" : `en ${dias} días`;
+/** Mientras se abre la clase (servidor, `fallback` del Suspense y lectura de IndexedDB). */
+export function EspacioCargando() {
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm font-semibold uppercase tracking-wider text-gris">{clase.curso || clase.analisis?.curso || "Tu clase"}</p>
-      {clase.titulo ? (
-        <h1 className="titulo text-3xl font-extrabold leading-tight sm:text-4xl">{clase.titulo}</h1>
-      ) : (
-        <h1 className="titulo flex items-center gap-3 text-3xl font-extrabold leading-tight text-tinta-2 sm:text-4xl">
-          Preparando tu clase <Escribiendo className="text-gris" />
-        </h1>
-      )}
-      <p className="flex items-center gap-2 text-tinta-2">
-        <Icono nombre="calendario" tamano={17} /> Examen el {fechaLegible(clase.fechaExamen)} · <b className="font-semibold">{cuando}</b>
-      </p>
-    </div>
-  );
-}
-
-function EquipoCompacto({ clase }: { clase: Clase }) {
-  const activos = useAgentesActivos(clase.id);
-  const ultimo = clase.actividad.at(-1);
-  if (!activos.length && !ultimo) return null;
-  return (
-    <div className="flex items-center gap-3 rounded-2xl bg-hoja px-4 py-3 shadow-suave ring-1 ring-linea lg:hidden">
-      <div className="flex -space-x-2">
-        {(activos.length ? activos : ultimo ? [ultimo.agente] : []).slice(0, 3).map((a) => (
-          <Avatar key={a} id={a} tamano={30} className="ring-2 ring-hoja" activo={activos.includes(a)} />
-        ))}
-      </div>
-      <p className="min-w-0 flex-1 truncate text-sm text-tinta-2">
-        {ultimo ? (
-          <>
-            <b className="font-semibold">{AGENTES[ultimo.agente].nombre}:</b> {ultimo.msg}
-          </>
-        ) : (
-          "El equipo está empezando…"
-        )}
-      </p>
-      <a href="#equipo" className="shrink-0 text-sm font-semibold text-petroleo">
-        Ver
-      </a>
-    </div>
+    <main className={MAIN}>
+      <CabeceraClase cargando />
+      <RielPasos />
+    </main>
   );
 }
 
 export function Espacio({ id }: { id: string }) {
   const clase = useClase(id);
+  const activos = useAgentesActivos(id);
+  const reducido = useMovimientoReducido();
   const [estado, setEstado] = useState<"cargando" | "lista" | "no_existe">("cargando");
   const [elegida, setElegida] = useState<Paso | null>(null);
+  const panel = useRef<HTMLElement | null>(null);
+  const anterior = useRef<Paso | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -152,82 +87,77 @@ export function Espacio({ id }: { id: string }) {
     };
   }, [id]);
 
-  const barra = (
-    <header className="sticky top-0 z-30 border-b border-linea bg-papel/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
-        <Link href="/" aria-label="Repazo, inicio">
-          <Logo />
-        </Link>
-        <Link href="/#tus-clases" className={estiloBoton("fantasma", "sm")}>
-          <Icono nombre="atras" tamano={16} /> Tus clases
-        </Link>
-      </div>
-    </header>
-  );
+  const mostrada: Paso | null = clase ? (elegida ?? pasoSugerido(clase)) : null;
 
-  if (estado === "no_existe") {
+  // Al cambiar de paso, el panel nuevo se trae a la vista si su inicio quedó arriba.
+  // Al volver a mostrar la ruta (<Activity>) no se mueve nada: `anterior` ya es el mismo paso.
+  useEffect(() => {
+    if (!mostrada) return;
+    const antes = anterior.current;
+    anterior.current = mostrada;
+    if (!antes || antes === mostrada) return;
+    subirAlPanel(panel.current, reducido);
+  }, [mostrada, reducido]);
+
+  if (estado === "no_existe" && !clase) {
     return (
-      <>
-        {barra}
-        <main className="mx-auto flex max-w-xl flex-1 flex-col items-center px-5 py-20 text-center">
-          <IlusCuadernoVacio className="h-36 w-auto" />
-          <h1 className="titulo mt-6 text-3xl font-extrabold">Esta clase no está en este navegador</h1>
-          <p className="mt-3 text-tinta-2">
-            Repazo guarda tus clases solo en el navegador donde las creaste. Ábrela desde ese mismo navegador, o empieza una nueva aquí.
+      <main className={MAIN}>
+        <Marco className="mx-auto mt-10 max-w-[560px] p-10 text-center">
+          <IlusCuadernoVacio className="mx-auto h-auto w-[200px]" />
+          <h1 className="titulo mt-6 text-panel text-tinta">Esta clase no está en este navegador</h1>
+          <p className="mt-3 text-[16px] leading-[1.6] text-gris">
+            Las clases se guardan en el navegador donde las creaste.
           </p>
           <Link href="/#nueva" className={cx(estiloBoton("principal", "lg"), "mt-8")}>
             Empezar una clase
           </Link>
-        </main>
-      </>
+        </Marco>
+      </main>
     );
   }
 
-  if (!clase) {
-    return (
-      <>
-        {barra}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-10 sm:px-8">
-          <div className="esqueleto h-5 w-40" />
-          <div className="esqueleto mt-4 h-10 w-2/3" />
-          <div className="esqueleto mt-10 h-12 w-full" />
-          <Esqueleto lineas={6} className="mt-10 max-w-3xl" />
-        </main>
-      </>
-    );
-  }
+  if (!clase || !mostrada) return <EspacioCargando />;
 
-  const mostrada = elegida ?? pasoSugerido(clase);
+  const resumen = resumenClase(clase);
+  const teToca = activos.length ? undefined : resumen.teToca;
+  // «Ir al simulacro» (equipo) cuando el simulacro ya está abierto no cambia de paso: igual
+  // lleva al inicio del panel, para que el botón nunca quede sin efecto.
   const ir = (p: Paso) => {
-    setElegida(p);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (p === mostrada) subirAlPanel(panel.current, reducido);
+    else setElegida(p);
   };
 
   return (
-    <>
-      {barra}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-5 pb-20 pt-8 sm:px-8">
-        <Cabecera clase={clase} />
-        <div className="mt-8">
-          <Ciclo clase={clase} mostrada={mostrada} onIr={ir} />
-        </div>
-        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="min-w-0 space-y-6">
-            <EquipoCompacto clase={clase} />
-            <div key={mostrada} className="animate-aparecer">
-              {mostrada === "captura" && <PanelCaptura clase={clase} onIr={ir} />}
-              {mostrada === "material" && <PanelMaterial clase={clase} onIr={ir} />}
-              {mostrada === "simulacro" && <PanelSimulacro clase={clase} onIr={ir} />}
-              {mostrada === "diagnostico" && <PanelDiagnostico clase={clase} onIr={ir} />}
-              {mostrada === "repaso" && <PanelPlan clase={clase} onIr={ir} />}
-              {mostrada === "reevaluacion" && <PanelReevaluacion clase={clase} onIr={ir} />}
-            </div>
-          </div>
-          <aside id="equipo" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
-            <Equipo clase={clase} />
-          </aside>
-        </div>
-      </main>
-    </>
+    <main className={MAIN}>
+      <CabeceraClase clase={clase} resumen={resumen} mostrada={mostrada} activos={activos} />
+      <RielPasos clase={clase} resumen={resumen} mostrada={mostrada} onIr={ir} className="oculto-en-examen" />
+      <TiraEquipo
+        clase={clase}
+        activos={activos}
+        teToca={teToca}
+        onIr={ir}
+        className="oculto-en-examen lg:hidden"
+      />
+
+      <div className="rejilla-espacio mt-6 grid gap-8 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-10">
+        <section
+          key={mostrada}
+          ref={panel}
+          id="panel-paso"
+          aria-label={ETIQUETA_PASO[mostrada].largo}
+          className="min-w-0 animate-aparecer scroll-mt-[72px] lg:scroll-mt-[160px] xl:scroll-mt-[140px]"
+        >
+          {mostrada === "captura" && <PanelCaptura clase={clase} onIr={ir} />}
+          {mostrada === "material" && <PanelMaterial clase={clase} onIr={ir} />}
+          {mostrada === "simulacro" && <PanelSimulacro clase={clase} onIr={ir} />}
+          {mostrada === "diagnostico" && <PanelDiagnostico clase={clase} onIr={ir} />}
+          {mostrada === "repaso" && <PanelPlan clase={clase} onIr={ir} />}
+          {mostrada === "reevaluacion" && <PanelReevaluacion clase={clase} onIr={ir} />}
+        </section>
+        <aside aria-label="Tu equipo" className="oculto-en-examen hidden lg:block">
+          <Equipo clase={clase} teToca={teToca} onIr={ir} />
+        </aside>
+      </div>
+    </main>
   );
 }

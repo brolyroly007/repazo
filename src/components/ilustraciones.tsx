@@ -1,4 +1,6 @@
-/* Dibujos planos propios (estilo ilustración editorial), uno por situación. */
+/* Dibujos planos propios (estilo ilustración editorial), uno por situación.
+   Sin directiva y sin ids: las sombras son formas planas (sin filtros SVG), así se pueden
+   repetir en la misma página y dentro de <Activity> sin chocar. */
 
 const TINTA = "#1E1A16";
 const HOJA = "#FFFDF9";
@@ -7,13 +9,15 @@ const PIEL_1 = "#E8A87C";
 const PIEL_2 = "#A86B45";
 const PIEL_3 = "#F3C9A3";
 const PELO = "#2B211C";
+/** Sombra plana bajo cada dibujo (SPEC §11). */
+const SOMBRA = "rgb(30 26 22 / .08)";
 
 type P = { className?: string };
 
 export function IlusClaseVirtual({ className }: P) {
   return (
     <svg viewBox="0 0 200 130" className={className} aria-hidden>
-      <ellipse cx="100" cy="119" rx="78" ry="6" fill={TINTA} opacity=".07" />
+      <ellipse cx="100" cy="119" rx="78" ry="6" fill={SOMBRA} />
       <rect x="40" y="18" width="120" height="86" rx="7" fill={TINTA} />
       <rect x="45" y="23" width="110" height="76" rx="3" fill={PAPEL} />
       <path d="M28 104h144l-8 9H36z" fill="#3A332C" />
@@ -56,7 +60,7 @@ export function IlusGrabacion({ className }: P) {
   const barras = [8, 16, 11, 22, 14, 26, 12, 19, 9, 15, 7];
   return (
     <svg viewBox="0 0 200 130" className={className} aria-hidden>
-      <ellipse cx="100" cy="121" rx="74" ry="5.5" fill={TINTA} opacity=".07" />
+      <ellipse cx="100" cy="121" rx="74" ry="5.5" fill={SOMBRA} />
       {/* planta */}
       <path d="M30 96c-6-12-4-26 3-34 2 10 1 22-3 34z" fill="#4FA67A" />
       <path d="M33 97c2-14 9-23 19-27-2 11-8 21-19 27z" fill="#3e8a63" />
@@ -66,30 +70,24 @@ export function IlusGrabacion({ className }: P) {
       <rect x="70" y="10" width="46" height="108" rx="11" fill={TINTA} />
       <rect x="74.5" y="18" width="37" height="92" rx="6" fill={PAPEL} />
       <rect x="86" y="13" width="14" height="2.6" rx="1.3" fill="#4a423b" />
-      <circle cx="93" cy="47" r="14" fill="#8C7AE6" />
-      <rect x="89.4" y="38.5" width="7.2" height="12" rx="3.6" fill={HOJA} />
-      <path d="M86.6 47.2a6.4 6.4 0 0 0 12.8 0M93 53.6v3" stroke={HOJA} strokeWidth="1.8" strokeLinecap="round" fill="none" />
+      <circle cx="93" cy="47" r="14" fill="#E5A436" />
+      <rect x="89.4" y="38.5" width="7.2" height="12" rx="3.6" fill={TINTA} />
+      <path d="M86.6 47.2a6.4 6.4 0 0 0 12.8 0M93 53.6v3" stroke={TINTA} strokeWidth="1.8" strokeLinecap="round" fill="none" />
       {barras.map((h, i) => (
-        <rect key={i} x={78.4 + i * 2.9} y={80 - h / 2} width="1.7" height={h} rx=".85" fill={i < 6 ? "#8C7AE6" : "#c9c0f2"} />
+        <rect key={i} x={78.4 + i * 2.9} y={80 - h / 2} width="1.7" height={h} rx=".85" fill={i < 6 ? "#E5A436" : "#e9cf9a"} />
       ))}
       <text x="93" y="100" textAnchor="middle" fontSize="8.5" fontWeight="800" fill={TINTA} fontFamily="inherit">
         42:18
       </text>
-      {/* archivo que sube */}
-      <g filter="url(#sombraG)">
-        <rect x="122" y="44" width="58" height="34" rx="7" fill={HOJA} />
-      </g>
-      <rect x="128" y="51" width="20" height="20" rx="5" fill="#E9E5FB" />
-      <path d="M140.6 55v10.2a2.6 2.6 0 1 1-1.6-2.4V57l4.6-1.2" stroke="#4E3FA6" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="152" y="54" width="22" height="4" rx="2" fill="#3A332C" />
-      <rect x="152" y="62" width="15" height="3.4" rx="1.7" fill="#d8cfc0" />
-      <circle cx="171" cy="30" r="11" fill="#8C7AE6" />
-      <path d="M171 35.5v-11M166.4 29l4.6-4.6 4.6 4.6" stroke={HOJA} strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <defs>
-        <filter id="sombraG" x="-20%" y="-20%" width="140%" height="160%">
-          <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#1E1A16" floodOpacity=".14" />
-        </filter>
-      </defs>
+      {/* archivo que sube (la esquina de arriba a la derecha queda libre para la insignia de la opción elegida) */}
+      <rect x="122" y="56" width="58" height="34" rx="7" fill={SOMBRA} />
+      <rect x="122" y="52" width="58" height="34" rx="7" fill={HOJA} />
+      <rect x="128" y="59" width="20" height="20" rx="5" fill="#FBEED2" />
+      <path d="M140.6 63v10.2a2.6 2.6 0 1 1-1.6-2.4V65l4.6-1.2" stroke="#8A5A00" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="152" y="62" width="22" height="4" rx="2" fill="#3A332C" />
+      <rect x="152" y="70" width="15" height="3.4" rx="1.7" fill="#d8cfc0" />
+      <circle cx="146" cy="33" r="11" fill="#17635D" />
+      <path d="M146 38.5v-11M141.4 32l4.6-4.6 4.6 4.6" stroke={HOJA} strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -97,11 +95,10 @@ export function IlusGrabacion({ className }: P) {
 export function IlusDocumentos({ className }: P) {
   return (
     <svg viewBox="0 0 200 130" className={className} aria-hidden>
-      <ellipse cx="102" cy="121" rx="76" ry="5.5" fill={TINTA} opacity=".07" />
+      <ellipse cx="102" cy="121" rx="76" ry="5.5" fill={SOMBRA} />
       <rect x="34" y="22" width="62" height="86" rx="5" fill="#EBE2D1" transform="rotate(-9 65 65)" />
-      <g filter="url(#sombraD)">
-        <rect x="46" y="16" width="64" height="92" rx="5" fill={HOJA} />
-      </g>
+      <rect x="46" y="20" width="64" height="92" rx="5" fill={SOMBRA} />
+      <rect x="46" y="16" width="64" height="92" rx="5" fill={HOJA} />
       <rect x="53" y="24" width="20" height="9" rx="2.5" fill="#EF6F57" />
       <text x="63" y="31" textAnchor="middle" fontSize="6.4" fontWeight="800" fill={HOJA} fontFamily="inherit">
         PDF
@@ -115,7 +112,8 @@ export function IlusDocumentos({ className }: P) {
       <rect x="75" y="88" width="7" height="10" rx="1.5" fill="#4FA67A" />
       <rect x="85" y="72" width="7" height="26" rx="1.5" fill="#3D8FD1" />
       {/* foto de la pizarra */}
-      <g transform="rotate(8 140 76)" filter="url(#sombraD)">
+      <g transform="rotate(8 140 76)">
+        <rect x="106" y="42" width="68" height="76" rx="4" fill={SOMBRA} />
         <rect x="106" y="38" width="68" height="76" rx="4" fill={HOJA} />
         <rect x="112" y="44" width="56" height="48" rx="2" fill="#2E5A4C" />
         <text x="117" y="57" fontSize="7.2" fontWeight="700" fill="#EAF2EE" fontFamily="inherit">
@@ -128,11 +126,6 @@ export function IlusDocumentos({ className }: P) {
       </g>
       <circle cx="44" cy="30" r="4" fill="#3D8FD1" opacity=".45" />
       <circle cx="178" cy="34" r="3" fill="#E5A436" opacity=".6" />
-      <defs>
-        <filter id="sombraD" x="-20%" y="-20%" width="140%" height="150%">
-          <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#1E1A16" floodOpacity=".14" />
-        </filter>
-      </defs>
     </svg>
   );
 }
@@ -140,12 +133,11 @@ export function IlusDocumentos({ className }: P) {
 export function IlusTexto({ className }: P) {
   return (
     <svg viewBox="0 0 200 130" className={className} aria-hidden>
-      <ellipse cx="100" cy="120" rx="70" ry="5.5" fill={TINTA} opacity=".07" />
-      <g filter="url(#sombraT)">
-        <rect x="48" y="16" width="104" height="94" rx="9" fill={HOJA} />
-      </g>
+      <ellipse cx="100" cy="120" rx="70" ry="5.5" fill={SOMBRA} />
+      <rect x="48" y="20" width="104" height="94" rx="9" fill={SOMBRA} />
+      <rect x="48" y="16" width="104" height="94" rx="9" fill={HOJA} />
       <rect x="60" y="30" width="26" height="6" rx="3" fill="#17635D" opacity=".85" />
-      <text x="92" y="35.8" fontSize="6.6" fontWeight="700" fill="#6f665b" fontFamily="inherit">
+      <text x="92" y="35.8" fontSize="6.6" fontWeight="700" fill="#6b6257" fontFamily="inherit">
         [12:30]
       </text>
       {[44, 52, 60, 68, 76, 84, 92].map((y, i) => (
@@ -153,11 +145,6 @@ export function IlusTexto({ className }: P) {
       ))}
       <path d="M140 92l16-16 6 6-16 16-8 2z" fill="#E5A436" stroke={TINTA} strokeWidth="1.6" strokeLinejoin="round" />
       <path d="M152 80l6 6" stroke={TINTA} strokeWidth="1.6" />
-      <defs>
-        <filter id="sombraT" x="-20%" y="-20%" width="140%" height="150%">
-          <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#1E1A16" floodOpacity=".12" />
-        </filter>
-      </defs>
     </svg>
   );
 }
@@ -165,7 +152,7 @@ export function IlusTexto({ className }: P) {
 export function IlusCuadernoVacio({ className }: P) {
   return (
     <svg viewBox="0 0 220 130" className={className} aria-hidden>
-      <ellipse cx="110" cy="117" rx="84" ry="6" fill={TINTA} opacity=".07" />
+      <ellipse cx="110" cy="117" rx="84" ry="6" fill={SOMBRA} />
       <path d="M40 34c22-8 46-8 70 2v74c-24-10-48-10-70-2z" fill={HOJA} stroke="#e4dacb" strokeWidth="1.5" />
       <path d="M180 34c-22-8-46-8-70 2v74c24-10 48-10 70-2z" fill="#FFF8EC" stroke="#e4dacb" strokeWidth="1.5" />
       <path d="M110 36v74" stroke="#d8cdbd" strokeWidth="1.5" />

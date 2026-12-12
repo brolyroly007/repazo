@@ -1,30 +1,106 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
-import { nuevaClase, tipoDeArchivo, zona } from "@/lib/cliente/conductor";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { nuevaClase, tipoDeArchivo } from "@/lib/cliente/conductor";
 import { empezarGrabacion, type Grabacion, type ModoGrabacion } from "@/lib/cliente/grabador";
 import { CLASE_EJEMPLO } from "@/lib/ejemplo";
-import { hoyEn, sumarDias } from "@/lib/fechas";
-import type { Preferencias } from "@/lib/tipos";
+import { diasEntre, fechaLegible, sumarDias } from "@/lib/fechas";
+import type { Preferencias, TipoFuente } from "@/lib/tipos";
 import { IlusClaseVirtual, IlusDocumentos, IlusGrabacion, IlusTexto } from "../ilustraciones";
-import { Aviso, Boton, Icono, cx } from "../ui";
+import { useHoy } from "../movimiento";
+import { Aviso, Boton, Icono, Marco, Rotulo, Tarjeta, cx } from "../ui";
+
+/*
+ * Formulario «Empieza con tu clase» (SPEC §7.3). La sección y su título los pone page.tsx;
+ * aquí va todo lo de adentro: un marco mostaza con el paso 1 (cómo llega la clase) y una
+ * tarjeta blanca con el paso 2 (el examen). Desde 1280 van en dos columnas.
+ */
 
 type Modo = "grabar" | "subir" | "documentos" | "texto";
+type Ilustracion = ComponentType<{ className?: string }>;
 
 const OPCIONES: {
   id: Modo;
   titulo: string;
   detalle: string;
+  /** Color base de la opción (anillo e insignia). */
   color: string;
+  /** Fondo de la zona de la ilustración. */
   suave: string;
-  Ilus: ComponentType<{ className?: string }>;
+  /** Color del check sobre `color` (tinta, salvo en petróleo). */
+  sobre: string;
+  /** Clase del anillo cuando está elegida (escrita entera para que Tailwind la vea). */
+  anillo: string;
+  Ilus: Ilustracion;
 }[] = [
-  { id: "grabar", titulo: "Grabar mi clase", detalle: "Zoom, Meet, Teams o en el salón", color: "#EF6F57", suave: "#FDE3DC", Ilus: IlusClaseVirtual },
-  { id: "subir", titulo: "Subir la grabación", detalle: "Audio o video de la clase", color: "#8C7AE6", suave: "#E9E5FB", Ilus: IlusGrabacion },
-  { id: "documentos", titulo: "Subir PDF o fotos", detalle: "Diapositivas, separatas, la pizarra", color: "#3D8FD1", suave: "#DCEAFA", Ilus: IlusDocumentos },
-  { id: "texto", titulo: "Pegar el texto", detalle: "Una transcripción o tus apuntes", color: "#17635D", suave: "#D6EBE8", Ilus: IlusTexto },
+  {
+    id: "grabar",
+    titulo: "Grabar mi clase",
+    detalle: "Zoom, Meet, Teams o en el salón",
+    color: "var(--color-coral)",
+    suave: "var(--color-coral-suave)",
+    sobre: "var(--color-tinta)",
+    anillo: "ring-coral",
+    Ilus: IlusClaseVirtual,
+  },
+  {
+    id: "subir",
+    titulo: "Subir la grabación",
+    detalle: "Audio o video de la clase",
+    color: "var(--color-mostaza)",
+    suave: "var(--color-mostaza-suave)",
+    sobre: "var(--color-tinta)",
+    anillo: "ring-mostaza",
+    Ilus: IlusGrabacion,
+  },
+  {
+    id: "documentos",
+    titulo: "Subir PDF o fotos",
+    detalle: "Diapositivas, separatas, la pizarra",
+    color: "var(--color-cielo)",
+    suave: "var(--color-cielo-suave)",
+    sobre: "var(--color-tinta)",
+    anillo: "ring-cielo",
+    Ilus: IlusDocumentos,
+  },
+  {
+    id: "texto",
+    titulo: "Pegar el texto",
+    detalle: "Una transcripción o tus apuntes",
+    color: "var(--color-petroleo)",
+    suave: "var(--color-petroleo-suave)",
+    sobre: "var(--color-hoja)",
+    anillo: "ring-petroleo",
+    Ilus: IlusTexto,
+  },
 ];
+
+/** Fondo de la zona de ilustración: el suave de la opción, un punto más hondo que el marco
+    (así «Subir la grabación», mostaza sobre mostaza, no se pierde) y que se hunde hacia abajo. */
+const zonaIlus = (suave: string, color: string) =>
+  `linear-gradient(170deg, color-mix(in oklab, ${suave} 90%, ${color}) 30%, color-mix(in oklab, ${suave} 74%, ${color}))`;
+
+/** Chip de cada tipo de archivo, en el oscuro de su agente. */
+const TIPOS: Record<TipoFuente, { texto: string; color: string; fondo: string }> = {
+  audio: { texto: "Grabación", color: "var(--color-coral-oscuro)", fondo: "var(--color-coral-suave)" },
+  video: { texto: "Video", color: "var(--color-coral-oscuro)", fondo: "var(--color-coral-suave)" },
+  pdf: { texto: "PDF", color: "var(--color-cielo-oscuro)", fondo: "var(--color-cielo-suave)" },
+  imagen: { texto: "Foto", color: "var(--color-salvia-oscuro)", fondo: "var(--color-salvia-suave)" },
+  pptx: { texto: "PowerPoint", color: "var(--color-mostaza-oscuro)", fondo: "var(--color-mostaza-suave)" },
+  docx: { texto: "Word", color: "var(--color-cielo-oscuro)", fondo: "var(--color-cielo-suave)" },
+  texto: { texto: "Texto", color: "var(--color-petroleo-oscuro)", fondo: "var(--color-petroleo-suave)" },
+};
 
 const MB = 1024 * 1024;
 const ACEPTA_GRABACION = "audio/*,video/*,.mp3,.m4a,.wav,.ogg,.opus,.webm,.mp4,.mov,.mkv,.aac,.flac";
@@ -44,13 +120,14 @@ function revisarArchivo(f: File): string | null {
 
 function peso(bytes: number): string {
   if (bytes < MB) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / MB).toFixed(bytes < 10 * MB ? 1 : 0)} MB`;
+  return `${(bytes / MB).toFixed(bytes < 10 * MB ? 1 : 0).replace(".", ",")} MB`;
 }
 
-const sinSuscripcion = () => () => {};
-function useHoy(): string {
-  return useSyncExternalStore(sinSuscripcion, () => hoyEn(zona()), () => "");
+function contarPalabras(texto: string): number {
+  return texto.trim().split(/\s+/).filter(Boolean).length;
 }
+
+/* ---------- Clase de ejemplo (el botón lo pone el hero; LANZA AGENTES) ---------- */
 
 export function useCrearEjemplo() {
   const router = useRouter();
@@ -86,58 +163,204 @@ export function BotonEjemplo({ className }: { className?: string }) {
   );
 }
 
+/* ---------- Piezas chicas ---------- */
+
+/** Check que se dibuja una vez (420 ms), dentro de una insignia que aparece con un pop. */
+function Insignia({ color, sobre, tamano = 26 }: { color: string; sobre: string; tamano?: number }) {
+  return (
+    <span
+      aria-hidden
+      className="grid animate-pop place-items-center rounded-full shadow-[0_4px_10px_-4px_rgb(30_26_22/0.45)]"
+      style={{ width: tamano, height: tamano, background: color, color: sobre }}
+    >
+      <svg viewBox="0 0 24 24" width={tamano * 0.6} height={tamano * 0.6} fill="none">
+        <path
+          d="M5 12.5l4.2 4.2L19 7"
+          pathLength={1}
+          stroke="currentColor"
+          strokeWidth={2.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="animate-[trazo_420ms_var(--ease-trazo)_160ms_both] [stroke-dasharray:1]"
+        />
+      </svg>
+    </span>
+  );
+}
+
+/** Control segmentado (aspecto de pestañas): un radiogroup que se usa con las flechas. */
+function Segmentado<T extends string | number>({
+  etiqueta,
+  opciones,
+  valor,
+  onCambio,
+}: {
+  etiqueta: string;
+  opciones: { valor: T; texto: string }[];
+  valor: T;
+  onCambio: (v: T) => void;
+}) {
+  const id = useId();
+
+  function mover(e: KeyboardEvent<HTMLButtonElement>, i: number) {
+    const ultimo = opciones.length - 1;
+    const destino =
+      e.key === "ArrowRight" || e.key === "ArrowDown"
+        ? (i + 1) % opciones.length
+        : e.key === "ArrowLeft" || e.key === "ArrowUp"
+          ? (i - 1 + opciones.length) % opciones.length
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? ultimo
+              : -1;
+    if (destino < 0) return;
+    e.preventDefault();
+    const hermanos = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    hermanos?.[destino]?.focus();
+    onCambio(opciones[destino].valor);
+  }
+
+  return (
+    <div>
+      <p id={id} className="text-[14px] font-semibold leading-5 text-tinta-2">
+        {etiqueta}
+      </p>
+      <div
+        role="radiogroup"
+        aria-labelledby={id}
+        className="mt-2 grid grid-cols-3 gap-0.5 rounded-full bg-papel-2 p-1 shadow-[inset_0_1px_2px_rgb(74_46_20/0.08)]"
+      >
+        {opciones.map((o, i) => {
+          const activa = o.valor === valor;
+          return (
+            <button
+              key={String(o.valor)}
+              type="button"
+              role="radio"
+              aria-checked={activa}
+              tabIndex={activa ? 0 : -1}
+              onClick={() => onCambio(o.valor)}
+              onKeyDown={(e) => mover(e, i)}
+              className={cx(
+                "h-10 rounded-full px-2 text-[14px] transition-[background-color,color,box-shadow] duration-200 ease-salida",
+                activa
+                  ? "bg-hoja font-semibold text-tinta shadow-suave"
+                  : "font-medium text-tinta-2 hover:bg-hoja/60 hover:text-tinta",
+              )}
+            >
+              {o.texto}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const CAMPO_BASE =
+  "mt-2 block w-full rounded-caja bg-papel px-4 text-[16px] text-tinta ring-1 ring-[rgb(30_26_22/0.16)] transition-shadow duration-200 placeholder:text-gris-2 focus:ring-2 focus:ring-petroleo";
+const CAMPO = cx(CAMPO_BASE, "h-[52px]");
+
+/** Etiqueta + campo. La ayuda va FUERA de la etiqueta: si no, se leería dos veces (nombre y descripción). */
+function Campo({
+  etiqueta,
+  opcional,
+  ayuda,
+  className,
+  children,
+}: {
+  etiqueta: string;
+  opcional?: boolean;
+  ayuda?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <label className="block">
+        <span className="text-[14px] font-semibold leading-5 text-tinta-2">
+          {etiqueta}
+          {opcional && <span className="font-normal text-gris"> (opcional)</span>}
+        </span>
+        {children}
+      </label>
+      {ayuda}
+    </div>
+  );
+}
+
 /* ---------- Zona para soltar archivos ---------- */
 
 function ZonaArchivos({
   accept,
   titulo,
   detalle,
-  color,
-  suave,
+  Ilus,
   alElegir,
 }: {
   accept: string;
   titulo: string;
   detalle: string;
-  color: string;
-  suave: string;
+  Ilus: Ilustracion;
   alElegir: (f: File[]) => void;
 }) {
   const [encima, setEncima] = useState(false);
+  const entrada = useRef<HTMLInputElement>(null);
+  const abrir = () => entrada.current?.click();
+
+  function soltar(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setEncima(false);
+    alElegir([...e.dataTransfer.files]);
+  }
+
   return (
-    <label
+    <div
       onDragOver={(e) => {
         e.preventDefault();
-        setEncima(true);
+        if (!encima) setEncima(true);
       }}
-      onDragLeave={() => setEncima(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setEncima(false);
-        alElegir([...e.dataTransfer.files]);
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setEncima(false);
+      }}
+      onDrop={soltar}
+      onClick={(e) => {
+        if (!(e.target as HTMLElement).closest("button")) abrir();
       }}
       className={cx(
-        "group flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-10 text-center transition",
-        encima ? "scale-[1.01]" : "hover:-translate-y-px",
+        // 390: apilado y centrado · 640: dibujo a la izquierda y el botón bajo el texto · 768+: en una fila.
+        "grid cursor-pointer grid-cols-1 justify-items-center gap-x-6 gap-y-4 rounded-tarjeta border-2 p-6 text-center",
+        "sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:justify-items-start sm:p-7 sm:text-left",
+        "md:grid-cols-[auto_minmax(0,1fr)_auto]",
+        "transition-[background-color,border-color,scale] duration-200 ease-salida",
+        encima
+          ? "scale-[1.01] border-solid border-coral bg-coral-suave/50"
+          : "border-dashed border-[rgb(30_26_22/0.16)] bg-hoja/75 hover:bg-hoja/90",
       )}
-      style={{ borderColor: encima ? color : `${color}66`, background: encima ? suave : `${suave}80` }}
     >
       <input
+        ref={entrada}
         type="file"
         multiple
         accept={accept}
+        tabIndex={-1}
+        aria-hidden
         className="sr-only"
         onChange={(e) => {
           alElegir([...(e.target.files ?? [])]);
           e.target.value = "";
         }}
       />
-      <span className="grid h-12 w-12 place-items-center rounded-2xl text-hoja shadow-suave" style={{ background: color }}>
-        <Icono nombre="mas" tamano={22} />
-      </span>
-      <span className="text-base font-semibold text-tinta">{titulo}</span>
-      <span className="max-w-md text-sm text-gris">{detalle}</span>
-    </label>
+      <Ilus className="h-[88px] w-auto sm:row-span-2 md:row-span-1" />
+      <div className="min-w-0">
+        <p className="text-[17px] font-semibold leading-6 text-tinta">{titulo}</p>
+        <p className="mt-1 text-[14px] leading-5 text-gris">{detalle}</p>
+      </div>
+      <Boton variante="secundario" tamano="md" onClick={abrir}>
+        Elegir archivo
+      </Boton>
+    </div>
   );
 }
 
@@ -152,10 +375,36 @@ function reloj(seg: number): string {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-function Grabadora({ alTerminar }: { alTerminar: (f: File) => void }) {
+const MODOS_GRABACION: { id: ModoGrabacion; titulo: string; texto: string; Ilus: Ilustracion }[] = [
+  {
+    id: "virtual",
+    titulo: "Clase virtual",
+    texto: "Graba el sonido de la pestaña de Zoom, Meet o Teams",
+    Ilus: IlusClaseVirtual,
+  },
+  {
+    id: "presencial",
+    titulo: "Clase presencial",
+    texto: "Graba con el micrófono de tu equipo",
+    Ilus: IlusGrabacion,
+  },
+];
+
+function Grabadora({
+  alTerminar,
+  alGrabar,
+}: {
+  alTerminar: (f: File) => void;
+  /** Avisa si hay una grabación en curso (el formulario no deja cambiar de opción mientras tanto). */
+  alGrabar: (grabando: boolean) => void;
+}) {
   const [modo, setModo] = useState<ModoGrabacion>("virtual");
   const [conMicro, setConMicro] = useState(false);
-  const [grabacion, setGrabacion] = useState<Grabacion | null>(null);
+  const [grabacion, setGrabacionInterna] = useState<Grabacion | null>(null);
+  const setGrabacion = (g: Grabacion | null) => {
+    setGrabacionInterna(g);
+    alGrabar(g !== null);
+  };
   const [segundos, setSegundos] = useState(0);
   const [niveles, setNiveles] = useState<number[]>(() => Array(36).fill(0));
   const [error, setError] = useState("");
@@ -205,33 +454,35 @@ function Grabadora({ alTerminar }: { alTerminar: (f: File) => void }) {
 
   if (grabacion) {
     return (
-      <div className="rounded-2xl bg-tinta p-6 text-hoja shadow-alta sm:p-8">
+      <div className="sobre-oscuro rounded-tarjeta bg-tinta p-6 text-hoja shadow-flotante sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="h-3.5 w-3.5 rounded-full bg-coral" />
-            <span className="text-sm font-semibold uppercase tracking-wider text-[#f3d9d1]">Grabando la clase</span>
-          </div>
-          <span className="titulo text-4xl font-bold tabular-nums">{reloj(segundos)}</span>
+          <p className="flex items-center gap-2.5 text-[14px] font-semibold text-sobre-tinta">
+            <span aria-hidden className="size-2.5 rounded-full bg-coral" />
+            Grabando
+          </p>
+          <p className="cifra text-cifra-m text-hoja">{reloj(segundos)}</p>
         </div>
-        <div className="mt-6 flex h-16 items-center gap-[3px]" aria-hidden>
+        {/* Nivel real del micrófono (datos, no un adorno). */}
+        <div aria-hidden className="mt-6 flex h-16 items-center gap-[3px]">
           {niveles.map((n, i) => (
             <span
               key={i}
-              className="flex-1 rounded-full bg-coral transition-[height] duration-100"
+              className="flex-1 rounded-full bg-mostaza transition-[height] duration-100"
               style={{ height: `${Math.max(6, n * 100)}%`, opacity: 0.35 + (i / niveles.length) * 0.65 }}
             />
           ))}
         </div>
-        <p className="mt-5 text-sm leading-relaxed text-[#d9d1c5]">
+        <p className="mt-5 text-[14px] leading-relaxed text-sobre-tinta-2">
           No cierres esta pestaña. Puedes seguir tu clase en la otra pestaña o ventana; aquí solo se guarda el audio.
         </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Boton variante="acento" onClick={() => void terminar(grabacion)}>
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-3">
+          <Boton variante="claro" tamano="lg" onClick={() => void terminar(grabacion)} className="w-full sm:w-auto">
             <Icono nombre="check" /> Terminar y usar la grabación
           </Boton>
           <Boton
             variante="fantasma"
-            className="text-[#d9d1c5] hover:bg-white/10 hover:text-hoja"
+            tamano="lg"
+            className="w-full text-sobre-tinta! hover:bg-hoja/10! hover:text-hoja! sm:w-auto"
             onClick={() => {
               grabacion.cancelar();
               setGrabacion(null);
@@ -245,65 +496,71 @@ function Grabadora({ alTerminar }: { alTerminar: (f: File) => void }) {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2">
-        {(
-          [
-            {
-              id: "virtual",
-              icono: "pantalla",
-              titulo: "Clase virtual",
-              texto: "Graba el audio de la pestaña o pantalla de Zoom, Meet o Teams.",
-            },
-            {
-              id: "presencial",
-              icono: "microfono",
-              titulo: "Clase presencial",
-              texto: "Graba con el micrófono de tu laptop o celular, cerca de quien explica.",
-            },
-          ] as const
-        ).map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            onClick={() => setModo(o.id)}
-            className={cx(
-              "flex items-start gap-3 rounded-2xl p-4 text-left ring-1 transition",
-              modo === o.id ? "bg-coral-suave ring-coral" : "bg-hoja ring-linea hover:ring-[rgb(30_26_22/0.2)]",
-            )}
-            aria-pressed={modo === o.id}
-          >
-            <span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-xl", modo === o.id ? "bg-coral text-hoja" : "bg-papel-2 text-tinta-2")}>
-              <Icono nombre={o.icono} />
-            </span>
-            <span>
-              <span className="block font-semibold">{o.titulo}</span>
-              <span className="block text-sm leading-snug text-gris">{o.texto}</span>
-            </span>
-          </button>
-        ))}
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+        {MODOS_GRABACION.map((o) => {
+          const activa = modo === o.id;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              onClick={() => setModo(o.id)}
+              aria-pressed={activa}
+              className={cx(
+                "relative flex items-center gap-4 rounded-tarjeta bg-hoja p-2.5 pr-4 text-left",
+                "transition-[translate,box-shadow] duration-300 ease-rebote motion-reduce:transition-none",
+                activa
+                  ? "-translate-y-0.5 shadow-flotante ring-[3px] ring-coral"
+                  : "shadow-suave hover:-translate-y-0.5 hover:shadow-flotante motion-reduce:hover:translate-y-0",
+              )}
+            >
+              <span
+                aria-hidden
+                className="grid h-[84px] w-[116px] shrink-0 place-items-center rounded-caja"
+                style={{ background: zonaIlus("var(--color-coral-suave)", "var(--color-coral)") }}
+              >
+                <o.Ilus className="h-[72px] w-auto" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[16px] font-semibold leading-snug text-tinta">{o.titulo}</span>
+                <span className="mt-0.5 block text-[14px] leading-5 text-gris">{o.texto}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {modo === "virtual" && (
-        <div className="rounded-2xl bg-papel-2/70 p-4 text-sm leading-relaxed text-tinta-2">
+        <div className="rounded-caja bg-hoja/70 p-4 text-[14px] leading-relaxed text-tinta-2">
           <p>
             Al empezar, el navegador te preguntará qué compartir. Elige la <b>pestaña de tu clase</b> y activa{" "}
             <b>«Compartir también el audio de la pestaña»</b>. Si usas la app de Zoom o Teams, elige <b>toda la pantalla</b> y
             activa <b>«Compartir el audio del sistema»</b>.
           </p>
-          <label className="mt-3 flex cursor-pointer items-center gap-2.5 font-medium text-tinta">
-            <input type="checkbox" checked={conMicro} onChange={(e) => setConMicro(e.target.checked)} className="h-4 w-4 accent-[#EF6F57]" />
-            Grabar también mi micrófono (si voy a participar)
+          <label className="mt-3 flex cursor-pointer items-center gap-2.5 font-semibold text-tinta">
+            <input
+              type="checkbox"
+              checked={conMicro}
+              onChange={(e) => setConMicro(e.target.checked)}
+              className="size-[18px] accent-[#C2452E]"
+            />
+            <span>
+              Incluir también mi micrófono <span className="font-normal text-gris">(si vas a participar)</span>
+            </span>
           </label>
         </div>
       )}
 
       {error && <Aviso tipo="error">{error}</Aviso>}
 
-      <Boton tamano="lg" onClick={empezar} className="w-full sm:w-auto">
-        <span className="h-3 w-3 rounded-full bg-coral" /> Empezar a grabar
-      </Boton>
-      <p className="text-xs text-gris">Funciona en Chrome o Edge desde una computadora. Una hora de clase pesa unos 20 MB.</p>
+      <div className="flex flex-col items-start gap-3 pt-1 sm:flex-row sm:items-center">
+        <Boton tamano="lg" onClick={empezar} className="w-full sm:w-auto">
+          <span aria-hidden className="size-3 rounded-full bg-coral" /> Empezar a grabar
+        </Boton>
+        <p className="text-[13px] leading-snug text-gris">
+          Funciona en Chrome o Edge desde una computadora. Una hora de clase pesa unos 20 MB.
+        </p>
+      </div>
     </div>
   );
 }
@@ -313,7 +570,9 @@ function Grabadora({ alTerminar }: { alTerminar: (f: File) => void }) {
 export function NuevaClase() {
   const router = useRouter();
   const hoy = useHoy();
+  const idAyudaFecha = useId();
   const [modo, setModo] = useState<Modo>("subir");
+  const [grabando, setGrabando] = useState(false);
   const [archivos, setArchivos] = useState<File[]>([]);
   const [texto, setTexto] = useState("");
   const [rechazos, setRechazos] = useState<string[]>([]);
@@ -328,6 +587,7 @@ export function NuevaClase() {
 
   const fechaExamen = fechaElegida || (hoy ? sumarDias(hoy, 7) : "");
   const manana = hoy ? sumarDias(hoy, 1) : "";
+  const dias = hoy && /^\d{4}-\d{2}-\d{2}$/.test(fechaExamen) ? diasEntre(hoy, fechaExamen) : null;
 
   useEffect(() => {
     let vivo = true;
@@ -357,7 +617,9 @@ export function NuevaClase() {
   const fechaValida = !!fechaExamen && !!manana && fechaExamen >= manana;
   const faltaArchivos = estado && !estado.archivos && archivos.length > 0;
   const faltaVoz = estado && !estado.transcripcion && archivos.some((f) => /^(audio|video)/.test(tipoDeArchivo(f) ?? ""));
+  const mostrarTexto = textoValido && modo !== "texto";
 
+  // OJO: lanza agentes. Nunca se pulsa en las pruebas.
   async function enviar() {
     setError("");
     if (!hayContenido) {
@@ -386,243 +648,265 @@ export function NuevaClase() {
     }
   }
 
-  const opcion = OPCIONES.find((o) => o.id === modo)!;
-
   return (
-    <div className="rounded-[28px] bg-hoja p-5 shadow-alta ring-1 ring-linea sm:p-8">
-      {estado && !estado.claude && (
-        <Aviso tipo="error" className="mb-6">
-          Este servidor de Repazo todavía no tiene configurada la IA, así que no podrá preparar tu clase. Si lo instalaste tú,
-          revisa las variables del archivo <code>.env.example</code>.
-        </Aviso>
-      )}
-
-      <p className="text-sm font-semibold uppercase tracking-wider text-gris">1 · Tu clase</p>
-      <h3 className="titulo mt-1 text-2xl font-bold">¿Cómo nos llega tu clase?</h3>
-
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {OPCIONES.map((o) => {
-          const activa = o.id === modo;
-          return (
-            <button
-              key={o.id}
-              type="button"
-              onClick={() => setModo(o.id)}
-              aria-pressed={activa}
-              className={cx(
-                "group relative overflow-hidden rounded-2xl text-left transition duration-200",
-                activa ? "-translate-y-0.5 shadow-media" : "shadow-suave hover:-translate-y-0.5 hover:shadow-media",
-              )}
-              style={{ background: "#FFFDF9", boxShadow: activa ? `0 0 0 2px ${o.color}, 0 14px 30px -14px ${o.color}99` : undefined }}
-            >
-              <div className="px-2 pt-3" style={{ background: o.suave }}>
-                <o.Ilus className="mx-auto h-24 w-full sm:h-28" />
-              </div>
-              <div className="px-3.5 pb-3.5 pt-3">
-                <p className="font-semibold leading-tight text-tinta">{o.titulo}</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-gris">{o.detalle}</p>
-              </div>
-              {activa && (
-                <span className="absolute right-2.5 top-2.5 grid h-6 w-6 place-items-center rounded-full text-hoja" style={{ background: o.color }}>
-                  <Icono nombre="check" tamano={14} />
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mt-6">
-        {modo === "grabar" && (
-          <Grabadora
-            alTerminar={(f) => {
-              agregar([f]);
-            }}
-          />
-        )}
-        {modo === "subir" && (
-          <ZonaArchivos
-            accept={ACEPTA_GRABACION}
-            titulo="Elige o suelta la grabación de tu clase"
-            detalle="MP3, M4A, WAV, WEBM, MP4 o MOV. Si el video pesa mucho, mejor sube solo el audio."
-            color={opcion.color}
-            suave={opcion.suave}
-            alElegir={agregar}
-          />
-        )}
-        {modo === "documentos" && (
-          <ZonaArchivos
-            accept={ACEPTA_DOCUMENTOS}
-            titulo="Elige o suelta tus archivos"
-            detalle="PDF, PowerPoint (.pptx), Word (.docx) o fotos de la pizarra (JPG, PNG). Puedes subir varios."
-            color={opcion.color}
-            suave={opcion.suave}
-            alElegir={agregar}
-          />
-        )}
-        {modo === "texto" && (
-          <div>
-            <textarea
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              rows={8}
-              placeholder="Pega aquí la transcripción de tu clase o tus apuntes…"
-              className="w-full resize-y rounded-2xl bg-papel/60 p-4 text-[15px] leading-relaxed ring-1 ring-linea outline-none transition placeholder:text-gris-2 focus:bg-hoja focus:ring-2 focus:ring-petroleo"
-            />
-            <p className="mt-1.5 text-xs text-gris">
-              {texto.trim().length < 40 ? "Mínimo unas pocas líneas." : `${texto.trim().split(/\s+/).length} palabras`}
-            </p>
+    <Marco tono="var(--color-mostaza-suave)" className="mx-auto max-w-contenido p-4 sm:p-8 xl:p-12">
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start xl:gap-10">
+        {/* Paso 1 · Tu clase (desde 1280 baja 28 px: su rótulo queda a la altura del de la tarjeta del paso 2) */}
+        <div className="min-w-0 xl:pt-7">
+          <div className="px-1 sm:px-0">
+            <Rotulo color="var(--color-mostaza-oscuro)">Paso 1 · Tu clase</Rotulo>
+            <h3 className="titulo mt-1.5 text-tarjeta text-tinta">¿Cómo nos llega tu clase?</h3>
           </div>
-        )}
-      </div>
 
-      {rechazos.length > 0 && (
-        <Aviso tipo="error" className="mt-4">
-          {rechazos.map((r) => (
-            <p key={r}>{r}</p>
-          ))}
-        </Aviso>
-      )}
-
-      {(archivos.length > 0 || (textoValido && modo !== "texto")) && (
-        <div className="mt-6">
-          <p className="text-sm font-semibold text-tinta-2">Vas a usar</p>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {archivos.map((f, i) => {
-              const tipo = tipoDeArchivo(f);
-              const color = tipo === "audio" || tipo === "video" ? "#8C7AE6" : tipo === "imagen" ? "#4FA67A" : "#3D8FD1";
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4">
+            {OPCIONES.map((o) => {
+              const activa = o.id === modo;
               return (
-                <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-xl bg-papel-2/80 py-1.5 pl-2 pr-1 text-sm">
-                  <span className="h-2 w-2 rounded-full" style={{ background: color }} />
-                  <span className="max-w-[220px] truncate font-medium">{f.name}</span>
-                  <span className="text-gris">{peso(f.size)}</span>
-                  <button
-                    type="button"
-                    onClick={() => setArchivos((a) => a.filter((_, j) => j !== i))}
-                    className="grid h-7 w-7 place-items-center rounded-lg text-gris hover:bg-papel-3 hover:text-tinta"
-                    aria-label={`Quitar ${f.name}`}
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => setModo(o.id)}
+                  aria-pressed={activa}
+                  // Mientras graba, cambiar de opción desmontaría la grabadora y se perdería el audio.
+                  disabled={grabando && !activa}
+                  className={cx(
+                    "relative flex flex-col overflow-hidden rounded-tarjeta bg-hoja text-left",
+                    "transition-[translate,box-shadow,opacity] duration-300 ease-rebote motion-reduce:transition-none",
+                    "disabled:cursor-not-allowed disabled:opacity-50",
+                    activa
+                      ? cx("-translate-y-1 shadow-elevada ring-[3px]", o.anillo)
+                      : "shadow-suave enabled:hover:-translate-y-0.5 enabled:hover:shadow-flotante motion-reduce:hover:translate-y-0",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className="grid h-[104px] w-full place-items-center sm:h-32 md:h-[150px]"
+                    style={{ background: zonaIlus(o.suave, o.color) }}
                   >
-                    <Icono nombre="x" tamano={15} />
-                  </button>
-                </li>
+                    <o.Ilus className="h-[86%] w-auto max-w-[92%]" />
+                  </span>
+                  <span className="block flex-1 p-4">
+                    <span className="block text-[17px] font-semibold leading-[22px] text-tinta">{o.titulo}</span>
+                    <span className="mt-1 block text-[14px] leading-5 text-gris">{o.detalle}</span>
+                  </span>
+                  {activa && (
+                    <span className="absolute right-2.5 top-2.5">
+                      <Insignia color={o.color} sobre={o.sobre} />
+                    </span>
+                  )}
+                </button>
               );
             })}
-            {textoValido && modo !== "texto" && (
-              <li className="flex items-center gap-2 rounded-xl bg-papel-2/80 px-3 py-1.5 text-sm">
-                <span className="h-2 w-2 rounded-full bg-petroleo" />
-                <span className="font-medium">Texto pegado</span>
-                <span className="text-gris">{texto.trim().split(/\s+/).length} palabras</span>
-              </li>
+          </div>
+
+          <div className="mt-6">
+            {modo === "grabar" && <Grabadora alTerminar={(f) => agregar([f])} alGrabar={setGrabando} />}
+            {modo === "subir" && (
+              <ZonaArchivos
+                accept={ACEPTA_GRABACION}
+                titulo="Elige o suelta la grabación de tu clase"
+                detalle="MP3, M4A, WAV, WEBM, MP4 o MOV. Si el video pesa mucho, mejor sube solo el audio."
+                Ilus={IlusGrabacion}
+                alElegir={agregar}
+              />
             )}
-          </ul>
-          {(faltaArchivos || faltaVoz) && (
-            <Aviso tipo="error" className="mt-3">
-              {faltaArchivos
-                ? "Este servidor todavía no puede recibir archivos. Por ahora pega el texto de la clase."
-                : "Este servidor todavía no puede transcribir grabaciones. Por ahora sube PDF, fotos o pega el texto."}
+            {modo === "documentos" && (
+              <ZonaArchivos
+                accept={ACEPTA_DOCUMENTOS}
+                titulo="Elige o suelta el PDF o las fotos"
+                detalle="PDF de hasta 24 MB e imágenes de hasta 10 MB. También PowerPoint (.pptx) y Word (.docx)."
+                Ilus={IlusDocumentos}
+                alElegir={agregar}
+              />
+            )}
+            {modo === "texto" && (
+              <div>
+                <textarea
+                  value={texto}
+                  onChange={(e) => setTexto(e.target.value)}
+                  rows={8}
+                  aria-label="Texto de tu clase"
+                  placeholder="Pega aquí la transcripción de tu clase o tus apuntes…"
+                  className="block w-full resize-y rounded-tarjeta bg-hoja p-4 text-[16px] leading-relaxed text-tinta shadow-suave ring-1 ring-[rgb(30_26_22/0.16)] transition-shadow duration-200 placeholder:text-gris-2 focus:ring-2 focus:ring-petroleo"
+                />
+                <p className="mt-2 px-1 text-[13px] text-gris">
+                  {textoValido ? `${contarPalabras(texto)} palabras` : "Pega al menos unas pocas líneas."}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {rechazos.length > 0 && (
+            <Aviso tipo="error" className="mt-4">
+              {rechazos.map((r) => (
+                <p key={r}>{r}</p>
+              ))}
             </Aviso>
           )}
-        </div>
-      )}
 
-      <div className="my-8 h-px bg-linea" />
-
-      <p className="text-sm font-semibold uppercase tracking-wider text-gris">2 · Tu examen</p>
-      <h3 className="titulo mt-1 text-2xl font-bold">¿Para cuándo lo necesitas?</h3>
-
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-semibold">Fecha del examen</span>
-          <input
-            type="date"
-            value={fechaExamen}
-            min={manana || undefined}
-            onChange={(e) => setFechaElegida(e.target.value)}
-            className="mt-1.5 h-12 w-full rounded-xl bg-papel/60 px-3.5 text-[15px] ring-1 ring-linea outline-none focus:bg-hoja focus:ring-2 focus:ring-petroleo"
-          />
-        </label>
-        <label className="block">
-          <span className="text-sm font-semibold">
-            Curso <span className="font-normal text-gris">(opcional)</span>
-          </span>
-          <input
-            value={curso}
-            onChange={(e) => setCurso(e.target.value)}
-            placeholder="Ej.: Microeconomía"
-            maxLength={80}
-            className="mt-1.5 h-12 w-full rounded-xl bg-papel/60 px-3.5 text-[15px] ring-1 ring-linea outline-none placeholder:text-gris-2 focus:bg-hoja focus:ring-2 focus:ring-petroleo"
-          />
-        </label>
-        <label className="block md:col-span-2">
-          <span className="text-sm font-semibold">
-            ¿Qué te preocupa de esta clase? <span className="font-normal text-gris">(opcional)</span>
-          </span>
-          <input
-            value={preocupacion}
-            onChange={(e) => setPreocupacion(e.target.value)}
-            placeholder="Ej.: no entiendo cuándo se desplaza la curva"
-            maxLength={300}
-            className="mt-1.5 h-12 w-full rounded-xl bg-papel/60 px-3.5 text-[15px] ring-1 ring-linea outline-none placeholder:text-gris-2 focus:bg-hoja focus:ring-2 focus:ring-petroleo"
-          />
-        </label>
-        <div>
-          <span className="text-sm font-semibold">¿Cuándo prefieres repasar?</span>
-          <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-xl bg-papel-2/80 p-1">
-            {(
-              [
-                ["manana", "Mañana"],
-                ["tarde", "Tarde"],
-                ["noche", "Noche"],
-              ] as const
-            ).map(([v, t]) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => setFranja(v)}
-                aria-pressed={franja === v}
-                className={cx(
-                  "h-10 rounded-lg text-sm font-semibold transition",
-                  franja === v ? "bg-hoja text-tinta shadow-suave" : "text-gris hover:text-tinta",
+          {(archivos.length > 0 || mostrarTexto) && (
+            <div className="mt-6">
+              <p className="px-1 text-[14px] font-semibold text-tinta-2">Vas a usar</p>
+              <ul className="mt-2 space-y-2">
+                {archivos.map((f, i) => {
+                  const tipo = TIPOS[tipoDeArchivo(f) ?? "texto"];
+                  return (
+                    <li
+                      key={`${f.name}-${f.size}`}
+                      className="flex animate-aparecer items-center gap-3 rounded-caja bg-hoja py-2 pl-3 pr-2 shadow-suave"
+                    >
+                      <ChipTipo {...tipo} />
+                      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-tinta">{f.name}</span>
+                      <span className="shrink-0 text-[13px] text-gris">{peso(f.size)}</span>
+                      <BotonQuitar
+                        etiqueta={`Quitar ${f.name}`}
+                        onClick={() => setArchivos((a) => a.filter((_, j) => j !== i))}
+                      />
+                    </li>
+                  );
+                })}
+                {mostrarTexto && (
+                  <li className="flex animate-aparecer items-center gap-3 rounded-caja bg-hoja py-2 pl-3 pr-2 shadow-suave">
+                    <ChipTipo {...TIPOS.texto} />
+                    <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-tinta">Texto pegado</span>
+                    <span className="shrink-0 text-[13px] text-gris">{contarPalabras(texto)} palabras</span>
+                    <BotonQuitar etiqueta="Quitar el texto pegado" onClick={() => setTexto("")} />
+                  </li>
                 )}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
+              </ul>
+              {(faltaArchivos || faltaVoz) && (
+                <Aviso tipo="error" className="mt-3">
+                  {faltaArchivos
+                    ? "Este servidor todavía no puede recibir archivos. Por ahora pega el texto de la clase."
+                    : "Este servidor todavía no puede transcribir grabaciones. Por ahora sube PDF, fotos o pega el texto."}
+                </Aviso>
+              )}
+            </div>
+          )}
         </div>
-        <div>
-          <span className="text-sm font-semibold">Sesiones de repaso de</span>
-          <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-xl bg-papel-2/80 p-1">
-            {[20, 30, 45].map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMinutos(m)}
-                aria-pressed={minutos === m}
+
+        {/* Paso 2 · Tu examen */}
+        <Tarjeta className="p-5 sm:p-7 xl:sticky xl:top-[88px]">
+          <Rotulo color="var(--color-mostaza-oscuro)">Paso 2 · Tu examen</Rotulo>
+          <h3 className="titulo mt-1.5 text-tarjeta text-tinta">¿Para cuándo lo necesitas?</h3>
+
+          <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-1">
+            <Campo
+              etiqueta="Fecha del examen"
+              ayuda={
+                <p
+                  id={idAyudaFecha}
+                  className={cx(
+                    "mt-1.5 min-h-[18px] text-[13px] leading-[18px]",
+                    dias !== null && dias < 1 ? "text-coral-oscuro" : "text-gris-2",
+                  )}
+                >
+                  {dias === null
+                    ? ""
+                    : dias < 1
+                      ? "Elige una fecha desde mañana."
+                      : `${dias === 1 ? "Falta 1 día" : `Faltan ${dias} días`} · ${fechaLegible(fechaExamen)}`}
+                </p>
+              }
+            >
+              <input
+                type="date"
+                value={fechaExamen}
+                min={manana || undefined}
+                onChange={(e) => setFechaElegida(e.target.value)}
+                aria-describedby={idAyudaFecha}
+                className={CAMPO}
+              />
+            </Campo>
+            <Campo etiqueta="Curso" opcional>
+              <input
+                value={curso}
+                onChange={(e) => setCurso(e.target.value)}
+                placeholder="Ej.: Microeconomía"
+                maxLength={80}
+                className={CAMPO}
+              />
+            </Campo>
+            <Campo etiqueta="¿Qué te preocupa de esta clase?" opcional className="md:col-span-2 xl:col-span-1">
+              {/* Área de texto de una línea que crece con lo que se escribe: en el celular el ejemplo
+                  ocupa dos líneas y se lee entero (en un <input> quedaba cortado). */}
+              <textarea
+                value={preocupacion}
+                onChange={(e) => setPreocupacion(e.target.value)}
+                placeholder="Ej.: no entiendo cuándo se desplaza la curva"
+                maxLength={300}
+                rows={1}
                 className={cx(
-                  "h-10 rounded-lg text-sm font-semibold transition",
-                  minutos === m ? "bg-hoja text-tinta shadow-suave" : "text-gris hover:text-tinta",
+                  CAMPO_BASE,
+                  "field-sizing-content max-h-40 min-h-[76px] resize-none py-[13px] leading-6 sm:min-h-[52px]",
                 )}
-              >
-                {m} min
-              </button>
-            ))}
+              />
+            </Campo>
+            <Segmentado
+              etiqueta="¿Cuándo prefieres repasar?"
+              opciones={[
+                { valor: "manana", texto: "Mañana" },
+                { valor: "tarde", texto: "Tarde" },
+                { valor: "noche", texto: "Noche" },
+              ]}
+              valor={franja}
+              onCambio={setFranja}
+            />
+            <Segmentado
+              etiqueta="Sesiones de repaso de"
+              opciones={[20, 30, 45].map((m) => ({ valor: m, texto: `${m} min` }))}
+              valor={minutos}
+              onCambio={setMinutos}
+            />
           </div>
-        </div>
-      </div>
 
-      {error && (
-        <Aviso tipo="error" className="mt-6">
-          {error}
-        </Aviso>
-      )}
+          {estado && !estado.claude && (
+            <Aviso tipo="error" className="mt-6">
+              Este servidor de Repazo todavía no tiene configurada la IA, así que no podrá preparar tu clase. Si lo instalaste
+              tú, revisa las variables del archivo <code>.env.example</code>.
+            </Aviso>
+          )}
+          {error && (
+            <Aviso tipo="error" className="mt-6">
+              {error}
+            </Aviso>
+          )}
 
-      <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-        <Boton tamano="lg" onClick={enviar} disabled={enviando}>
-          {enviando ? "Preparando…" : "Preparar mi repaso"} <Icono nombre="flecha" />
-        </Boton>
-        <p className="text-sm text-gris">Toma unos minutos. Verás a cada agente trabajar en vivo.</p>
+          <Boton tamano="lg" onClick={enviar} disabled={enviando || grabando} className="mt-7 w-full">
+            {enviando ? "Preparando…" : "Preparar mi repaso"} <Icono nombre="flecha" />
+          </Boton>
+          <p className="mt-3 text-center text-[14px] leading-snug text-gris">
+            {grabando
+              ? "Primero termina la grabación: así tu equipo la recibe completa."
+              : "Tarda unos minutos. No cierres esta pestaña mientras tu equipo trabaja."}
+          </p>
+        </Tarjeta>
       </div>
-    </div>
+    </Marco>
+  );
+}
+
+function ChipTipo({ texto, color, fondo }: { texto: string; color: string; fondo: string }) {
+  const estilo: CSSProperties = { color, background: fondo };
+  return (
+    <span
+      className="inline-flex h-6 shrink-0 items-center rounded-full px-2 text-[11px] font-bold uppercase leading-[14px] tracking-[0.06em]"
+      style={estilo}
+    >
+      {texto}
+    </span>
+  );
+}
+
+function BotonQuitar({ etiqueta, onClick }: { etiqueta: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={etiqueta}
+      className="grid size-8 shrink-0 place-items-center rounded-full text-gris transition-colors hover:bg-papel-2 hover:text-tinta"
+    >
+      <Icono nombre="x" tamano={16} />
+    </button>
   );
 }

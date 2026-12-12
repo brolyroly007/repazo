@@ -1,5 +1,13 @@
-import type { AgenteId } from "@/lib/tipos";
+import type { AgenteId, Paso } from "@/lib/tipos";
+import { RetratoAgente } from "./RetratoAgente";
 import { cx } from "./ui";
+
+/*
+ * El equipo: nombre, rol y colores de cada agente, y su retrato.
+ * Sin "use client": lo importan páginas del servidor. Importa a RetratoAgente (cliente) y este
+ * importa AGENTES y Personaje de aquí: el ciclo es a propósito y funciona porque RetratoAgente
+ * solo los lee dentro de su función.
+ */
 
 export interface InfoAgente {
   id: AgenteId;
@@ -10,7 +18,16 @@ export interface InfoAgente {
   color: string;
   suave: string;
   oscuro: string;
+  /** "/agentes/<id>.webp" (768×768, fondo del color del agente). */
+  retrato: string;
+  /** Color de texto que va sobre `color`: hoja o tinta (§4.4). */
+  sobreColor: string;
+  /** Fondo sólido que admite texto hoja (en el Redactor es mostaza con texto tinta). */
+  fuerte: string;
 }
+
+const TINTA = "#1E1A16";
+const HOJA = "#FFFDF9";
 
 export const AGENTES: Record<AgenteId, InfoAgente> = {
   orquestador: {
@@ -22,6 +39,9 @@ export const AGENTES: Record<AgenteId, InfoAgente> = {
     color: "#17635D",
     suave: "#D6EBE8",
     oscuro: "#0F4541",
+    retrato: "/agentes/orquestador.webp",
+    sobreColor: HOJA,
+    fuerte: "#17635D",
   },
   transcriptor: {
     id: "transcriptor",
@@ -32,6 +52,9 @@ export const AGENTES: Record<AgenteId, InfoAgente> = {
     color: "#EF6F57",
     suave: "#FDE3DC",
     oscuro: "#9C3A26",
+    retrato: "/agentes/transcriptor.webp",
+    sobreColor: TINTA,
+    fuerte: "#C2452E",
   },
   lector: {
     id: "lector",
@@ -42,6 +65,9 @@ export const AGENTES: Record<AgenteId, InfoAgente> = {
     color: "#3D8FD1",
     suave: "#DCEAFA",
     oscuro: "#1F5A8C",
+    retrato: "/agentes/lector.webp",
+    sobreColor: TINTA,
+    fuerte: "#1F5A8C",
   },
   redactor: {
     id: "redactor",
@@ -52,6 +78,9 @@ export const AGENTES: Record<AgenteId, InfoAgente> = {
     color: "#E5A436",
     suave: "#FBEED2",
     oscuro: "#8A5A00",
+    retrato: "/agentes/redactor.webp",
+    sobreColor: TINTA,
+    fuerte: "#E5A436",
   },
   examinador: {
     id: "examinador",
@@ -59,9 +88,12 @@ export const AGENTES: Record<AgenteId, InfoAgente> = {
     rol: "Arma tus exámenes",
     hace: "Un simulacro con tiempo, práctica de tus temas flojos y una reevaluación con preguntas nuevas.",
     herramienta: "Cronómetro y preguntas nuevas",
-    color: "#8C7AE6",
-    suave: "#E9E5FB",
-    oscuro: "#4E3FA6",
+    color: "#46617D",
+    suave: "#E1E7EE",
+    oscuro: "#2C3E52",
+    retrato: "/agentes/examinador.webp",
+    sobreColor: HOJA,
+    fuerte: "#46617D",
   },
   corrector: {
     id: "corrector",
@@ -72,6 +104,9 @@ export const AGENTES: Record<AgenteId, InfoAgente> = {
     color: "#4FA67A",
     suave: "#DCF0E4",
     oscuro: "#22573C",
+    retrato: "/agentes/corrector.webp",
+    sobreColor: TINTA,
+    fuerte: "#2D7350",
   },
   planificador: {
     id: "planificador",
@@ -82,6 +117,9 @@ export const AGENTES: Record<AgenteId, InfoAgente> = {
     color: "#E0699A",
     suave: "#FBE1EC",
     oscuro: "#93325A",
+    retrato: "/agentes/planificador.webp",
+    sobreColor: TINTA,
+    fuerte: "#B8436F",
   },
 };
 
@@ -95,8 +133,15 @@ export const ORDEN_AGENTES: AgenteId[] = [
   "planificador",
 ];
 
-const TINTA = "#1E1A16";
-const HOJA = "#FFFDF9";
+/** El agente de cada paso (no cambia): su retrato va en el riel y su color tiñe la cabecera. */
+export const AGENTE_DEL_PASO: Record<Paso, AgenteId> = {
+  captura: "transcriptor",
+  material: "redactor",
+  simulacro: "examinador",
+  diagnostico: "corrector",
+  repaso: "planificador",
+  reevaluacion: "orquestador",
+};
 
 function Cuerpo({ color }: { color: string }) {
   return (
@@ -219,7 +264,10 @@ export function Personaje({ id, tamano = 48, className }: { id: AgenteId; tamano
   );
 }
 
-/** El personaje dentro de un círculo de su color suave. */
+/**
+ * El retrato del agente en un círculo. Conserva la firma de siempre: todos los usos
+ * anteriores reciben el retrato nuevo sin cambiar nada.
+ */
 export function Avatar({
   id,
   tamano = 44,
@@ -231,19 +279,5 @@ export function Avatar({
   activo?: boolean;
   className?: string;
 }) {
-  const a = AGENTES[id];
-  return (
-    <span
-      className={cx("relative inline-grid shrink-0 place-items-center rounded-full transition-shadow duration-300", className)}
-      style={{
-        width: tamano,
-        height: tamano,
-        background: a.suave,
-        boxShadow: activo ? `0 0 0 2.5px ${HOJA}, 0 0 0 5px ${a.color}` : undefined,
-      }}
-      title={a.nombre}
-    >
-      <Personaje id={id} tamano={Math.round(tamano * 0.84)} />
-    </span>
-  );
+  return <RetratoAgente id={id} forma="circulo" tamano={tamano} activo={activo} className={className} />;
 }

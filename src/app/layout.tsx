@@ -1,17 +1,31 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Figtree } from "next/font/google";
+import { Bricolage_Grotesque, Figtree, Literata } from "next/font/google";
 import "./globals.css";
 
+// Títulos (600), cifras (700, `.cifra`, angostas con el eje wdth) y logo (800).
 const display = Bricolage_Grotesque({
   variable: "--fuente-display",
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  subsets: ["latin", "latin-ext"],
+  axes: ["opsz", "wdth"], // variable 200–800; con axes NO se pasa weight
+  display: "swap",
 });
 
+// Interfaz: cuerpo 400, meta y pestañas 500, botones y nombres 600, rótulos 700.
 const texto = Figtree({
   variable: "--fuente-texto",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+// Solo lo que se lee para estudiar (`.lectura`, `.lectura-grande`). Nunca cursiva.
+const lectura = Literata({
+  variable: "--fuente-lectura",
+  subsets: ["latin", "latin-ext"],
+  axes: ["opsz"],
+  style: ["normal"],
+  display: "swap",
+  preload: false, // solo se usa dentro de la clase y en un recorte de la portada
 });
 
 export const metadata: Metadata = {
@@ -27,7 +41,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${display.variable} ${texto.variable} h-full antialiased`}>
+    <html
+      lang="es"
+      className={`${display.variable} ${texto.variable} ${lectura.variable} h-full antialiased`}
+    >
       <body className="min-h-full flex flex-col text-[16px] leading-relaxed">{children}</body>
     </html>
   );

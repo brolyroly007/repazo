@@ -1,404 +1,336 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
-import { armarRepaso, marcarSesionHecha, reintentar, ultimoIntento } from "@/lib/cliente/conductor";
-import { datosParaDeska, descargarAgenda } from "@/lib/cliente/exportar";
-import { conectarGoogle, googleDisponible, tokenGoogle } from "@/lib/cliente/google";
-import type { Pregunta } from "@/lib/esquemas";
-import { aInstante, duracionLegible, fechaLegible, horaLegible } from "@/lib/fechas";
-import type { Agenda, Clase, EventoAgenda, Paso } from "@/lib/tipos";
-import { Avatar } from "../agentes";
-import { Aviso, Boton, Chip, Esqueleto, Icono, cx } from "../ui";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { reintentar, ultimoIntento } from "@/lib/cliente/conductor";
+import type { ActividadAgente, AgenteId, Clase, Paso } from "@/lib/tipos";
+import { CabeceraPaso, TrabajandoAgente } from "../agentes-piezas";
+import { Subrayado } from "../marca";
+import { RetratoAgente } from "../RetratoAgente";
+import { Aviso, Cifra, FilaCifras, Icono, Marco, Pestanas, cx, estiloBoton, idPanel, idPestana, plural } from "../ui";
+import { OtraForma } from "./plan/OtraForma";
+import { Practica } from "./plan/Practica";
+import { Salidas } from "./plan/Salidas";
+import { Semana, fechaCorta, minutosDe } from "./plan/Semana";
 
-const LETRAS = ["A", "B", "C", "D", "E", "F"];
+/* Paso 5 · Plan de repaso (SPEC §9.5): cabecera rosa del Planificador y, montada sobre su
+   borde, una superficie con pestañas (Agenda · Explicado de otra forma · Práctica) que toma
+   el color del agente que hizo cada parte. Las tarjetas blancas van siempre sobre ese color. */
 
-function utc(local: string, zona: string): string {
-  return new Date(aInstante(local, zona)).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-}
+type ConVariables = CSSProperties & Record<`--${string}`, string | number | undefined>;
+type IdPestana = "agenda" | "explicado" | "practica";
 
-function enlaceGoogle(e: EventoAgenda, zona: string, detalle: string): string {
-  const p = new URLSearchParams({
-    action: "TEMPLATE",
-    text: e.tipo === "sesion" ? `Repazo · ${e.titulo}` : "Repazo · Reevaluación",
-    dates: `${utc(e.inicio, zona)}/${utc(e.fin, zona)}`,
-    details: detalle,
-  });
-  return `https://calendar.google.com/calendar/render?${p.toString()}`;
-}
+const TONO: Record<IdPestana, string> = {
+  agenda: "var(--color-rosa-suave)",
+  explicado: "var(--color-mostaza-suave)",
+  practica: "var(--color-pizarra-suave)",
+};
 
-function minutos(e: EventoAgenda): number {
-  return Math.round((new Date(`${e.fin}:00Z`).getTime() - new Date(`${e.inicio}:00Z`).getTime()) / 60000);
-}
-
-const sinSuscripcion = () => () => {};
-
-function mayuscula(t: string): string {
-  return t.charAt(0).toUpperCase() + t.slice(1);
-}
-
-function AgendaVista({ clase, agenda, onIr }: { clase: Clase; agenda: Agenda; onIr: (p: Paso) => void }) {
-  const temas = clase.analisis?.temas ?? [];
-  const nombre = (id: string) => temas.find((t) => t.id === id)?.nombre ?? id;
-  const [conectando, setConectando] = useState(false);
-  const [copiado, setCopiado] = useState(false);
-  const [error, setError] = useState("");
-  const conectado = useSyncExternalStore(sinSuscripcion, () => !!tokenGoogle(), () => false);
-  const enlace = typeof window !== "undefined" ? `${location.origin}/clase/${clase.id}` : "";
-
-  const dias = new Map<string, EventoAgenda[]>();
-  for (const e of [...agenda.eventos].sort((a, b) => a.inicio.localeCompare(b.inicio))) {
-    const d = e.inicio.slice(0, 10);
-    dias.set(d, [...(dias.get(d) ?? []), e]);
-  }
-  const hechas = agenda.eventos.filter((e) => e.hecha).length;
-
-  async function llevarADeska() {
-    setError("");
-    try {
-      await navigator.clipboard.writeText(datosParaDeska(clase));
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 4000);
-    } catch {
-      setError("No se pudo copiar. Permite el acceso al portapapeles e inténtalo otra vez.");
+/** Lo que hizo el equipo desde que el Orquestador repartió el repaso (para no mostrar mensajes viejos). */
+function movimientosDelRepaso(c: Clase): ActividadAgente[] {
+  for (let i = c.actividad.length - 1; i >= 0; i--) {
+    const a = c.actividad[i];
+    if (a.agente === "orquestador" && a.tipo === "log" && /^(Reparto el repaso|Dominas todo)/.test(a.msg)) {
+      return c.actividad.slice(i + 1);
     }
   }
+  return [];
+}
 
-  async function llevarAGoogle() {
-    setError("");
-    setConectando(true);
-    try {
-      await conectarGoogle();
-      await armarRepaso(clase.id, { reagendar: true });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo conectar con Google Calendar.");
-    } finally {
-      setConectando(false);
-    }
+function ultimoMsg(movs: ActividadAgente[], agente: AgenteId): string | null {
+  for (let i = movs.length - 1; i >= 0; i--) {
+    if (movs[i].agente === agente && movs[i].tipo !== "decision") return movs[i].msg;
   }
+  return null;
+}
 
+/** Un hueco dentro de la superficie cuando una parte todavía no está (o falló). */
+function ParteVacia({ agente, texto, error }: { agente: AgenteId; texto: string; error?: boolean }) {
   return (
-    <div className="overflow-hidden rounded-3xl bg-hoja shadow-media ring-1 ring-linea">
-      <div className="flex flex-col gap-4 bg-rosa-suave px-6 py-6 sm:flex-row sm:items-start sm:px-8">
-        <Avatar id="planificador" tamano={56} className="ring-4 ring-hoja/60" />
-        <div className="flex-1">
-          <p className="text-sm font-semibold uppercase tracking-wider text-[#93325A]">Tu plan hasta el examen</p>
-          <p className="mt-1 leading-relaxed text-tinta">{agenda.resumen}</p>
-          <p className="mt-2 text-sm text-tinta-2">
-            Examen: {fechaLegible(clase.fechaExamen)} · {hechas} de {agenda.eventos.length} hechas
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 border-b border-linea px-6 py-4 sm:px-8">
-        {agenda.conGoogle ? (
-          <span className="inline-flex items-center gap-2 rounded-xl bg-salvia-suave px-3 py-2 text-sm font-semibold text-[#22573C]">
-            <Icono nombre="check" tamano={16} /> Ya está en tu Google Calendar
-          </span>
-        ) : googleDisponible ? (
-          <Boton tamano="sm" onClick={() => void llevarAGoogle()} disabled={conectando || clase.pasos.repaso === "en_curso"}>
-            <Icono nombre="calendario" tamano={16} />
-            {conectando || clase.pasos.repaso === "en_curso" ? "Agendando…" : conectado ? "Agendar en Google Calendar" : "Conectar Google Calendar"}
-          </Boton>
-        ) : null}
-        <Boton tamano="sm" variante="secundario" onClick={() => descargarAgenda(clase)}>
-          <Icono nombre="descargar" tamano={16} /> Archivo para tu calendario (.ics)
-        </Boton>
-        <Boton tamano="sm" variante="secundario" onClick={() => void llevarADeska()}>
-          <Icono nombre="externo" tamano={16} /> {copiado ? "Copiado: pégalo en el panel" : "Llevar a Deska"}
-        </Boton>
-      </div>
-      {error && (
-        <Aviso tipo="error" className="mx-6 mt-4 sm:mx-8">
-          {error}
-        </Aviso>
-      )}
-
-      <ol className="divide-y divide-linea">
-        {[...dias.entries()].map(([dia, eventos]) => (
-          <li key={dia} className="grid gap-3 px-6 py-5 sm:grid-cols-[150px_1fr] sm:px-8">
-            <p className="titulo text-[15px] font-bold text-tinta-2">{mayuscula(fechaLegible(dia))}</p>
-            <ul className="space-y-3">
-              {eventos.map((e) => {
-                const reev = e.tipo === "reevaluacion";
-                const detalle = `Temas: ${e.tema_ids.map(nombre).join(", ")}${e.objetivo ? `\nObjetivo: ${e.objetivo}` : ""}\nÁbrelo aquí: ${enlace}`;
-                return (
-                  <li
-                    key={e.id}
-                    className={cx(
-                      "rounded-2xl p-4 ring-1 transition",
-                      reev ? "bg-lavanda-suave/70 ring-[#cfc6f5]" : "bg-papel/60 ring-linea",
-                      e.hecha && "opacity-60",
-                    )}
-                  >
-                    <div className="flex items-start gap-3">
-                      {!reev && (
-                        <button
-                          type="button"
-                          onClick={() => marcarSesionHecha(clase.id, e.id, !e.hecha)}
-                          className={cx(
-                            "mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg ring-2 transition",
-                            e.hecha ? "bg-salvia text-hoja ring-salvia" : "bg-hoja text-transparent ring-[#d6cbb9] hover:ring-salvia",
-                          )}
-                          aria-label={e.hecha ? "Marcar como pendiente" : "Marcar como hecha"}
-                        >
-                          <Icono nombre="check" tamano={14} />
-                        </button>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-gris">
-                          {horaLegible(e.inicio)} · {duracionLegible(minutos(e) * 60)}
-                        </p>
-                        <p className={cx("font-semibold leading-snug", e.hecha && "line-through")}>
-                          {reev ? "Reevaluación" : e.titulo}
-                        </p>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {e.tema_ids.map((t) => (
-                            <Chip key={t} fondo="#FFFDF9">
-                              {nombre(t)}
-                            </Chip>
-                          ))}
-                        </div>
-                        {e.objetivo && <p className="mt-2 text-sm leading-snug text-tinta-2">{e.objetivo}</p>}
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          {reev && !e.hecha && (
-                            <Boton tamano="sm" onClick={() => onIr("reevaluacion")}>
-                              Hacer la reevaluación
-                            </Boton>
-                          )}
-                          {e.enlace ? (
-                            <a href={e.enlace} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-[#93325A] hover:bg-rosa-suave">
-                              Ver en Google Calendar <Icono nombre="externo" tamano={14} />
-                            </a>
-                          ) : (
-                            <a
-                              href={enlaceGoogle(e, agenda.zona, detalle)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-[#93325A] hover:bg-rosa-suave"
-                            >
-                              Añadir a Google Calendar <Icono nombre="externo" tamano={14} />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </li>
-        ))}
-      </ol>
+    <div className="flex flex-col items-center gap-3 rounded-tarjeta bg-hoja/70 px-6 py-8 text-center">
+      <RetratoAgente id={agente} forma="cuadro" tamano={56} apagado={!error} error={error} />
+      <p className={cx("max-w-[44ch] text-[15px] leading-[22px]", error ? "text-coral-oscuro" : "text-tinta-2")}>{texto}</p>
     </div>
   );
 }
 
-function PreguntaPractica({ p, n, nombreTema }: { p: Pregunta; n: number; nombreTema: string }) {
-  const [elegida, setElegida] = useState<number | null>(null);
-  const [texto, setTexto] = useState("");
-  const [ver, setVer] = useState(false);
-  const mostrada = p.tipo === "opcion_multiple" ? elegida !== null : ver;
+function NotaAgente({ agente, children }: { agente: AgenteId; children: ReactNode }) {
   return (
-    <li className="rounded-2xl bg-hoja p-5 ring-1 ring-linea">
-      <div className="flex items-center gap-2 text-xs">
-        <span className="font-bold text-gris">Práctica {n}</span>
-        <Chip>{nombreTema}</Chip>
-      </div>
-      <p className="mt-2 font-medium leading-relaxed">{p.enunciado}</p>
-      {p.tipo === "opcion_multiple" ? (
-        <div className="mt-3 grid gap-2">
-          {p.opciones.map((o, j) => {
-            const correcta = j === p.correcta;
-            const esta = elegida === j;
-            return (
-              <button
-                key={j}
-                type="button"
-                disabled={elegida !== null}
-                onClick={() => setElegida(j)}
-                className={cx(
-                  "flex items-start gap-3 rounded-xl px-3.5 py-2.5 text-left text-[15px] leading-snug ring-1 transition",
-                  elegida === null && "bg-papel/50 ring-linea hover:bg-papel-2/70",
-                  elegida !== null && correcta && "bg-salvia-suave ring-salvia",
-                  elegida !== null && esta && !correcta && "bg-coral-suave ring-coral",
-                  elegida !== null && !esta && !correcta && "bg-papel/30 ring-linea opacity-60",
-                )}
-              >
-                <span className="font-bold text-gris">{LETRAS[j]}</span>
-                <span>{o}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="mt-3">
-          <textarea
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            rows={3}
-            placeholder="Respóndela con tus palabras y luego compárala…"
-            className="w-full resize-y rounded-xl bg-papel/50 p-3 text-[15px] ring-1 ring-linea outline-none focus:bg-hoja focus:ring-2 focus:ring-lavanda"
-          />
-          {!ver && (
-            <Boton tamano="sm" variante="secundario" className="mt-2" onClick={() => setVer(true)}>
-              <Icono nombre="ojo" tamano={15} /> Ver la respuesta
-            </Boton>
-          )}
-        </div>
-      )}
-      {mostrada && (
-        <div className="mt-3 rounded-xl bg-papel-2/70 p-3.5 text-sm leading-relaxed">
-          {p.tipo === "desarrollo" && (
-            <p>
-              <span className="font-semibold">Respuesta esperada: </span>
-              {p.respuesta_modelo}
-            </p>
-          )}
-          {p.tipo === "desarrollo" && p.criterios.length > 0 && (
-            <ul className="mt-2 space-y-1">
-              {p.criterios.map((c, i) => (
-                <li key={i} className="flex gap-2">
-                  <Icono nombre="check" tamano={15} className="mt-0.5 text-salvia" /> {c}
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className={p.tipo === "desarrollo" ? "mt-2 text-gris" : ""}>
-            <span className="font-semibold text-tinta">Por qué: </span>
-            {p.explicacion}
-          </p>
-        </div>
-      )}
-    </li>
+    <div className="flex items-start gap-3 px-2 pb-1 sm:px-3">
+      <RetratoAgente id={agente} tamano={32} encuadre="cara" className="mt-0.5" />
+      <p className="max-w-[60ch] text-[14px] leading-5 text-tinta-2">{children}</p>
+    </div>
   );
 }
 
 export function PanelPlan({ clase, onIr }: { clase: Clase; onIr: (p: Paso) => void }) {
+  const idBase = useId();
+  const [pestana, setPestana] = useState<IdPestana>("agenda");
+
   const temas = clase.analisis?.temas ?? [];
   const nombre = (id: string) => temas.find((t) => t.id === id)?.nombre ?? id;
   const sim = ultimoIntento(clase, "simulacro");
+  const diag = clase.diagnostico;
   const estado = clase.pasos.repaso;
 
-  if (!sim?.correccion || !clase.diagnostico) {
+  /* ---------- Pendiente: todavía no hay de qué armar un plan ---------- */
+  if (!sim?.correccion || !diag) {
+    const falta = sim?.correccion ? "diagnostico" : "simulacro";
     return (
-      <div className="flex flex-col items-center rounded-3xl bg-hoja/70 px-6 py-12 text-center ring-1 ring-linea">
-        <p className="max-w-md font-semibold text-tinta-2">Tu plan se arma con lo que falles en el simulacro: así repasas solo lo que hace falta.</p>
-        <Boton className="mt-5" onClick={() => onIr(sim ? "diagnostico" : "simulacro")}>
-          {sim ? "Ver mi diagnóstico" : "Ir al simulacro"} <Icono nombre="flecha" />
-        </Boton>
-      </div>
+      <Marco tono="var(--color-papel-2)" className="p-8 text-center sm:p-10">
+        <div className="flex justify-center">
+          <RetratoAgente id="planificador" forma="cuadro" tamano={72} apagado />
+        </div>
+        <h2 className="titulo mt-5 text-panel text-tinta">
+          {falta === "simulacro"
+            ? "Tu plan aparecerá después de tu simulacro."
+            : "Tu plan aparecerá cuando esté tu diagnóstico."}
+        </h2>
+        <p className="mx-auto mt-2 max-w-[48ch] text-[16px] leading-[26px] text-tinta-2">
+          Con tu nota, el Planificador agenda sesiones cortas solo de los temas que necesites repasar, antes de tu
+          examen.
+        </p>
+        <button type="button" className={cx(estiloBoton("principal", "md"), "mt-6")} onClick={() => onIr(falta)}>
+          {falta === "simulacro" ? "Ir al simulacro" : "Ver mi diagnóstico"} <Icono nombre="flecha" tamano={18} />
+        </button>
+      </Marco>
     );
   }
 
+  const agenda = clase.agenda;
+  const trabajando = estado === "en_curso";
+  const conError = estado === "error";
+  const flojos = diag.temas_a_repasar.length;
+  const movs = movimientosDelRepaso(clase);
+
+  /* ---------- Cifras de la cabecera ---------- */
+  const sesiones = (agenda?.eventos ?? []).filter((e) => e.tipo === "sesion");
+  const total = sesiones.length || diag.sesiones.length;
+  const hechas = sesiones.filter((e) => e.hecha).length;
+  const minutos = sesiones.length
+    ? sesiones.reduce((s, e) => s + minutosDe(e), 0)
+    : diag.sesiones.reduce((s, x) => s + x.duracion_min, 0);
+  const examen = /^\d{4}-\d{2}-\d{2}$/.test(clase.fechaExamen) ? fechaCorta(clase.fechaExamen) : "";
+
+  const cifras = (
+    <FilaCifras>
+      {total > 0 && (
+        <Cifra
+          valor={
+            <span key={hechas} className="inline-block animate-pop">
+              {hechas}
+            </span>
+          }
+          unidad={` de ${total}`}
+          etiqueta={total === 1 ? "sesión hecha" : "sesiones hechas"}
+          punto="var(--color-salvia)"
+        />
+      )}
+      {minutos > 0 && <Cifra valor={minutos} unidad=" min" etiqueta="de repaso" punto="var(--color-rosa)" />}
+      {examen && <Cifra valor={examen} etiqueta="tu examen" punto="var(--color-tinta)" />}
+    </FilaCifras>
+  );
+
+  const bajada =
+    agenda?.resumen ||
+    (trabajando
+      ? `El Planificador está acomodando ${plural(total, "sesión corta", "sesiones cortas")} antes de tu examen, solo de lo que fallaste.`
+      : "Sesiones cortas solo de lo que fallaste, antes de tu examen.");
+
+  /* ---------- Pestañas ---------- */
+  const verExplicado = !!clase.repaso || (flojos > 0 && (trabajando || conError));
+  const verPractica = !!clase.practica?.length || (flojos > 0 && (trabajando || conError));
+  const conPestanas = verExplicado || verPractica;
+  const marca = (listo: boolean): "trabajando" | "error" | undefined =>
+    listo ? undefined : trabajando ? "trabajando" : conError ? "error" : undefined;
+
+  const opciones: { id: IdPestana; texto: string; corto?: string; cuenta?: number; marca?: "trabajando" | "error" }[] = [
+    { id: "agenda", texto: "Agenda", marca: marca(!!agenda) },
+  ];
+  if (verExplicado) {
+    opciones.push({ id: "explicado", texto: "Explicado de otra forma", corto: "Explicado", marca: marca(!!clase.repaso) });
+  }
+  if (verPractica) {
+    opciones.push({
+      id: "practica",
+      texto: "Práctica",
+      cuenta: clase.practica?.length || undefined,
+      marca: marca(!!clase.practica?.length),
+    });
+  }
+  const activa: IdPestana = opciones.some((o) => o.id === pestana) ? pestana : "agenda";
+
+  const propsPanel = (id: IdPestana) =>
+    conPestanas
+      ? {
+          role: "tabpanel" as const,
+          id: idPanel(idBase, id),
+          "aria-labelledby": idPestana(idBase, id),
+          hidden: activa !== id,
+          tabIndex: 0,
+        }
+      : {};
+
+  /* ---------- Contenido de cada parte ---------- */
+  const temasFlojos = diag.temas_a_repasar.map((t) => nombre(t.tema_id));
+  const programados = movs.filter((m) => m.agente === "planificador" && m.tipo === "herramienta").map((m) => m.msg);
+  const programado = (titulo: string) => programados.find((m) => m.startsWith(`${titulo} →`));
+
+  let contenidoAgenda: ReactNode;
+  if (agenda) {
+    contenidoAgenda = (
+      <>
+        <Semana clase={clase} agenda={agenda} onIr={onIr} />
+        <Salidas clase={clase} agenda={agenda} />
+      </>
+    );
+  } else if (trabajando) {
+    const reev = programado("Reevaluación");
+    contenidoAgenda = (
+      <TrabajandoAgente
+        agente="planificador"
+        titulo="El Planificador está buscando tus horas libres"
+        detalle={ultimoMsg(movs, "planificador")}
+        entregables={[
+          ...diag.sesiones.map((s) => {
+            const m = programado(s.titulo);
+            return { texto: m ? m.replace(" → ", " · ") : `${s.titulo} · ${s.duracion_min} min`, listo: !!m };
+          }),
+          {
+            texto: reev ? reev.replace(" → ", " · ") : `Reevaluación · ${fechaCorta(diag.reevaluacion.fecha)}`,
+            listo: !!reev,
+          },
+        ]}
+      />
+    );
+  } else {
+    contenidoAgenda = (
+      <ParteVacia
+        agente="planificador"
+        error={conError}
+        texto={conError ? "No se pudo armar tu agenda." : "Tu agenda todavía no está lista."}
+      />
+    );
+  }
+
+  let contenidoExplicado: ReactNode = null;
+  if (clase.repaso) {
+    const dominio = sim.correccion.dominio;
+    contenidoExplicado = (
+      <>
+        <NotaAgente agente="redactor">
+          El Redactor volvió a explicar solo lo que fallaste, desde otro ángulo y con ejemplos nuevos.
+        </NotaAgente>
+        <OtraForma
+          repaso={clase.repaso}
+          nombre={nombre}
+          porcentaje={(id) => dominio.find((d) => d.tema_id === id)?.porcentaje}
+        />
+      </>
+    );
+  } else if (trabajando) {
+    contenidoExplicado = (
+      <TrabajandoAgente
+        agente="redactor"
+        titulo="El Redactor está escribiendo una explicación nueva"
+        detalle={ultimoMsg(movs, "redactor")}
+        entregables={temasFlojos.map((t) => ({ texto: t, listo: false }))}
+      />
+    );
+  } else if (conError) {
+    contenidoExplicado = <ParteVacia agente="redactor" error texto="No se pudo escribir la explicación nueva." />;
+  }
+
+  let contenidoPractica: ReactNode = null;
+  if (clase.practica?.length) {
+    contenidoPractica = <Practica preguntas={clase.practica} nombre={nombre} />;
+  } else if (trabajando) {
+    contenidoPractica = (
+      <TrabajandoAgente
+        agente="examinador"
+        titulo="El Examinador está creando tu práctica"
+        detalle={ultimoMsg(movs, "examinador")}
+        entregables={temasFlojos.map((t) => ({ texto: `Preguntas de ${t}`, listo: false }))}
+      />
+    );
+  } else if (conError) {
+    contenidoPractica = <ParteVacia agente="examinador" error texto="No se pudo crear tu práctica." />;
+  }
+
+  const estiloSuperficie: ConVariables = {
+    "--tono": TONO[activa],
+    backgroundColor: "color-mix(in oklab, var(--tono) 60%, var(--color-papel))",
+    transition: "--tono 600ms ease",
+  };
+  const reevaluada = clase.pasos.reevaluacion === "listo";
+
   return (
-    <div className="space-y-8">
-      {estado === "error" && (
-        <div className="space-y-3">
-          <Aviso tipo="error">{clase.errores.repaso ?? "Una parte de tu plan no se pudo preparar."}</Aviso>
-          <Boton variante="secundario" onClick={() => void reintentar(clase.id, "repaso")}>
-            <Icono nombre="reintentar" /> Reintentar lo que faltó
-          </Boton>
-        </div>
+    <CabeceraPaso
+      agentes={["planificador"]}
+      rotulo="Paso 5 · Tu plan"
+      titulo={
+        <>
+          Tu plan hasta el{" "}
+          <Subrayado color="#E0699A" forma={2}>
+            examen
+          </Subrayado>
+        </>
+      }
+      bajada={bajada}
+      cifras={cifras}
+    >
+      {conError && (
+        <Aviso tipo="error" titulo="Faltó una parte de tu plan" className="shadow-flotante">
+          <p>{clase.errores.repaso ?? "Una parte de tu plan no se pudo preparar."}</p>
+          <button
+            type="button"
+            className={cx(estiloBoton("secundario", "sm"), "mt-3")}
+            onClick={() => void reintentar(clase.id, "repaso")}
+          >
+            <Icono nombre="reintentar" tamano={16} /> Reintentar lo que faltó
+          </button>
+        </Aviso>
       )}
 
-      {clase.agenda ? (
-        <AgendaVista clase={clase} agenda={clase.agenda} onIr={onIr} />
-      ) : estado === "en_curso" ? (
-        <div className="rounded-3xl bg-hoja p-6 shadow-media ring-1 ring-linea sm:p-8">
-          <div className="flex items-center gap-4">
-            <Avatar id="planificador" tamano={52} activo />
-            <div>
-              <p className="titulo text-xl font-bold">El Planificador está buscando tus horas libres</p>
-              <p className="text-sm text-gris">Agenda sesiones cortas antes del examen, nunca encima de otra cosa.</p>
-            </div>
+      <div
+        className="rounded-marco p-2 shadow-[0_1px_2px_rgb(74_46_20/0.05),0_20px_40px_-24px_rgb(74_46_20/0.35),inset_0_1px_0_rgb(255_255_255/0.6)] sm:p-4"
+        style={estiloSuperficie}
+      >
+        {conPestanas && (
+          <div className="px-1 pb-3 pt-1 sm:px-0.5 sm:pb-4 sm:pt-0">
+            <Pestanas
+              etiqueta="Tu plan"
+              idBase={idBase}
+              opciones={opciones}
+              valor={activa}
+              onCambio={(id) => setPestana(id as IdPestana)}
+              claro
+              className="sm:auto-cols-auto!"
+            />
           </div>
-          <Esqueleto lineas={4} className="mt-6" />
+        )}
+
+        <div {...propsPanel("agenda")} className="space-y-3 outline-offset-4 sm:space-y-4">
+          {contenidoAgenda}
         </div>
-      ) : null}
+        {verExplicado && (
+          <div {...propsPanel("explicado")} className="space-y-4 outline-offset-4">
+            {contenidoExplicado}
+          </div>
+        )}
+        {verPractica && (
+          <div {...propsPanel("practica")} className="outline-offset-4">
+            {contenidoPractica}
+          </div>
+        )}
+      </div>
 
-      {(clase.repaso || (estado === "en_curso" && clase.diagnostico.temas_a_repasar.length > 0)) && (
-        <section>
-          <h3 className="titulo text-2xl font-bold">Explicado de otra forma</h3>
-          <p className="mt-1 text-tinta-2">El Redactor volvió a explicar solo lo que fallaste, con ejemplos nuevos.</p>
-          {clase.repaso ? (
-            <div className="mt-5 space-y-4">
-              {clase.repaso.temas.map((t) => (
-                <article key={t.tema_id} className="rounded-3xl bg-hoja p-6 shadow-suave ring-1 ring-linea sm:p-7">
-                  <p className="text-sm font-bold uppercase tracking-wider text-[#8A5A00]">{nombre(t.tema_id)}</p>
-                  <div className="mt-3 space-y-3 leading-relaxed text-tinta-2">
-                    {t.explicacion.split(/\n\s*\n/).map((p, i) => (
-                      <p key={i}>{p.trim()}</p>
-                    ))}
-                  </div>
-                  <div className="mt-4 flex gap-3 rounded-2xl bg-mostaza-suave p-4">
-                    <Icono nombre="chispa" className="mt-0.5 text-[#8A5A00]" />
-                    <p className="leading-relaxed">
-                      <span className="font-semibold">Piénsalo así: </span>
-                      {t.analogia}
-                    </p>
-                  </div>
-                  <div className="mt-4 space-y-3">
-                    {t.ejemplos.map((e, i) => (
-                      <details key={i} className="group rounded-2xl bg-papel/70 ring-1 ring-linea">
-                        <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-4">
-                          <span className="leading-relaxed">
-                            <span className="font-semibold">Ejemplo {i + 1}: </span>
-                            {e.planteamiento}
-                          </span>
-                          <span className="shrink-0 text-sm font-semibold text-[#8A5A00] group-open:hidden">Ver solución</span>
-                        </summary>
-                        <p className="whitespace-pre-line border-t border-linea px-4 py-3 leading-relaxed text-tinta-2">{e.solucion}</p>
-                      </details>
-                    ))}
-                  </div>
-                  <p className="mt-4 text-sm leading-relaxed text-gris">
-                    <span className="font-semibold text-tinta-2">Consejo: </span>
-                    {t.consejo}
-                  </p>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="mt-5 rounded-3xl bg-hoja p-6 ring-1 ring-linea">
-              <div className="flex items-center gap-3">
-                <Avatar id="redactor" tamano={40} activo />
-                <p className="font-semibold">El Redactor está escribiendo tus explicaciones…</p>
-              </div>
-              <Esqueleto lineas={4} className="mt-5" />
-            </div>
-          )}
-        </section>
-      )}
-
-      {(clase.practica?.length || (estado === "en_curso" && clase.diagnostico.temas_a_repasar.length > 0)) && (
-        <section>
-          <h3 className="titulo text-2xl font-bold">Practica antes de tu reevaluación</h3>
-          <p className="mt-1 text-tinta-2">Preguntas nuevas de tus temas flojos. Ves la respuesta al instante.</p>
-          {clase.practica?.length ? (
-            <ol className="mt-5 space-y-3">
-              {clase.practica.map((p, i) => (
-                <PreguntaPractica key={p.id} p={p} n={i + 1} nombreTema={nombre(p.tema_id)} />
-              ))}
-            </ol>
-          ) : (
-            <div className="mt-5 rounded-3xl bg-hoja p-6 ring-1 ring-linea">
-              <div className="flex items-center gap-3">
-                <Avatar id="examinador" tamano={40} activo />
-                <p className="font-semibold">El Examinador está creando tu práctica…</p>
-              </div>
-              <Esqueleto lineas={3} className="mt-5" />
-            </div>
-          )}
-        </section>
-      )}
-
-      {clase.agenda && (
-        <div className="flex justify-end">
-          <Boton tamano="lg" onClick={() => onIr("reevaluacion")}>
-            Ir a mi reevaluación <Icono nombre="flecha" />
-          </Boton>
+      {agenda && (
+        <div className="flex justify-end pt-1">
+          <button type="button" className={estiloBoton("principal", "lg")} onClick={() => onIr("reevaluacion")}>
+            {reevaluada ? "Ver mi reevaluación" : "Ir a mi reevaluación"} <Icono nombre="flecha" tamano={18} />
+          </button>
         </div>
       )}
-    </div>
+    </CabeceraPaso>
   );
 }
