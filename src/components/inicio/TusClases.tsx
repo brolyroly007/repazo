@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { borrarClase, listarClases, useVersionClases } from "@/lib/cliente/almacen";
 import { diasEntre, fechaLegible } from "@/lib/fechas";
 import { PASOS, type Clase, type Paso } from "@/lib/tipos";
@@ -12,7 +12,7 @@ import { RetratoAgente } from "../RetratoAgente";
 import { Icono, Rotulo, cx, numeroEs, plural } from "../ui";
 
 /*
- * Estante «Tus clases» (SPEC §7.4). Pinta su propia <section id="tus-clases"> y no pinta nada
+ * Estante «Tus clases». Pinta su propia <section id="tus-clases"> y no pinta nada
  * mientras carga (ni en el servidor) ni cuando no hay clases: quien entra por primera vez no ve
  * un bloque vacío. Cada clase es un libro: portada del color de su fase y cuerpo blanco.
  */
@@ -36,8 +36,8 @@ interface Portada {
   rotulo?: string;
 }
 
-/* Los degradados de §7.4 con los cortes corridos (15 % → 135 %): el color base claro (#4FA67A,
-   #E0699A) queda fuera de la caja, detrás del retrato, y el texto hoja nunca cae sobre él (§4.4). */
+/* Los degradados de las portadas con los cortes corridos (15 % → 135 %): el color base claro (#4FA67A,
+   #E0699A) queda fuera de la caja, detrás del retrato, y el texto hoja nunca cae sobre él. */
 const SALVIA = "linear-gradient(160deg, #2D7350 15%, #4FA67A 135%)";
 const ROSA = "linear-gradient(160deg, #B8436F 15%, #E0699A 135%)";
 const PIZARRA = "linear-gradient(160deg, #2C3E52, #46617D)";
@@ -56,7 +56,7 @@ function sobre20(nota: number | undefined): Pick<Portada, "cifra" | "palabra"> {
 function portadaDe(r: ResumenClase): Portada {
   switch (r.fase) {
     case "listo":
-      return { fondo: SALVIA, texto: HOJA, oscuro: true, ...sobre20(r.notaReevaluacion), rotulo: "Listo para el examen" };
+      return { fondo: SALVIA, texto: HOJA, oscuro: true, ...sobre20(r.notaReevaluacion), rotulo: "Todo listo para el examen" };
     case "refuerzo":
       return {
         fondo: "var(--color-mostaza)",
@@ -152,16 +152,49 @@ function siguienteDe(c: Clase, r: ResumenClase): { texto: string; paso: Paso } {
   return { texto: QUE_ES[pendiente], paso: pendiente };
 }
 
-/** «Examen en 6 días · jueves 17 de diciembre». Sin «hoy» (aún no se sabe), solo la fecha. */
-function lineaExamen(hoy: string, fecha: string): string {
+/** Espacio que no parte la línea. */
+const NBSP = "\u00a0";
+
+/**
+ * «Examen en 6 días · jueves 17 de diciembre». Sin «hoy» (aún no se sabe), solo la fecha.
+ * Si no cabe en una línea, se corta después del «·»: ni la fecha ni «en 6 días» se parten.
+ */
+function lineaExamen(hoy: string, fecha: string): ReactNode {
   if (!/^\d{4}-\d{2}-\d{2}/.test(fecha)) return "Sin fecha de examen";
-  const legible = fechaLegible(fecha);
-  if (!hoy) return `Examen el ${legible}`;
+  const legible = <span className="whitespace-nowrap">{fechaLegible(fecha)}</span>;
+  if (!hoy) return <>Examen el {legible}</>;
   const d = diasEntre(hoy, fecha);
-  if (d < 0) return `El examen ya pasó · ${legible}`;
-  if (d === 0) return `Examen hoy · ${legible}`;
-  if (d === 1) return `Examen mañana · ${legible}`;
-  return `Examen en ${d} días · ${legible}`;
+  const cuando =
+    d < 0
+      ? `El examen ya${NBSP}pasó`
+      : d === 0
+        ? `Examen${NBSP}hoy`
+        : d === 1
+          ? `Examen${NBSP}mañana`
+          : `Examen en${NBSP}${d}${NBSP}días`;
+  return (
+    <>
+      {cuando}
+      {NBSP}· {legible}
+    </>
+  );
+}
+
+/**
+ * Baja hasta la sección como lo haría el ancla (respeta su scroll-margin-top). Se mide con
+ * offsetTop y no con scrollIntoView: mientras espera para aparecer, la sección está corrida
+ * 24 px hacia abajo (translate de Aparecer) y quedaría 24 px más arriba al revelarse.
+ */
+function bajarHasta(el: HTMLElement) {
+  let y = 0;
+  for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
+  const margen = Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+  window.scrollTo({ top: Math.max(0, y - margen) });
+}
+
+/** Lleva el foco a «Nueva clase» (cuando se borra la última clase y el estante desaparece). */
+function enfocarNuevaClase() {
+  document.querySelector<HTMLElement>("#nueva [data-destino-foco]")?.focus();
 }
 
 /* ---------- Estante ---------- */
@@ -173,6 +206,8 @@ export function TusClases() {
   const [porBorrar, setPorBorrar] = useState<string | null>(null);
   // Al borrar una clase, el foco pasa al título del estante (no se pierde en el <body>).
   const titulo = useRef<HTMLHeadingElement>(null);
+  // La primera vez que llega la lista ya se miró si había que bajar hasta el estante.
+  const yaSeMiroElAncla = useRef(false);
 
   useEffect(() => {
     let vivo = true;
@@ -184,17 +219,31 @@ export function TusClases() {
     };
   }, [version]);
 
+  // «← Tus clases» lleva a /#tus-clases. Si «/» se abre de cero, la sección recién existe después
+  // de leer el navegador y Next ya no encuentra el ancla: se baja aquí, una sola vez (el ref
+  // sigue en true cuando <Activity> vuelve a mostrar la ruta, y ahí el ancla ya existe).
+  useEffect(() => {
+    if (!clases || yaSeMiroElAncla.current) return;
+    yaSeMiroElAncla.current = true;
+    const seccion = document.getElementById("tus-clases");
+    if (clases.length > 0 && seccion && window.location.hash === "#tus-clases") bajarHasta(seccion);
+  }, [clases]);
+
   // Mientras carga (y en el servidor) o sin clases: no hay sección.
   if (!clases || clases.length === 0) return null;
+
+  // Si se borra la última, el estante desaparece: el foco pasa a «Nueva clase».
+  const quedanOtras = clases.length > 1;
 
   return (
     <Aparecer
       as="section"
       id="tus-clases"
       aria-label="Tus clases"
-      className="w-full px-5 pb-16 pt-4 sm:px-6 sm:pt-6 md:pb-20 xl:px-8"
+      className="w-full px-5 pb-16 pt-4 sm:px-8 sm:pt-6 md:pb-20 lg:px-10 xl:px-12"
     >
-      {/* Mismos bordes que el marco del formulario de arriba (px-3 sm:px-6 xl:px-8 + max-w-contenido). */}
+      {/* Mismo margen de texto que las secciones de abajo (20 · 32 · 40 · 48), y las
+          tarjetas alineadas con el título. */}
       <div className="mx-auto max-w-contenido">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <div className="min-w-0">
@@ -227,7 +276,7 @@ export function TusClases() {
               indice={i}
               confirmando={porBorrar === c.id}
               onConfirmar={(si) => setPorBorrar(si ? c.id : null)}
-              alBorrar={() => titulo.current?.focus()}
+              alBorrar={() => (quedanOtras ? titulo.current?.focus() : enfocarNuevaClase())}
             />
           ))}
         </ul>
@@ -310,7 +359,9 @@ function FichaClase({
                 {portada.cifra ? (
                   <p className="cifra whitespace-nowrap text-[60px] leading-[0.84]">
                     {portada.cifra.valor}
-                    <span className="ml-1.5 text-[19px] font-semibold tracking-normal">{portada.cifra.de}</span>
+                    {/* El espacio va dentro del texto chico (no solo como margen): así el nombre del
+                        enlace se lee «20 de 20» y no «20de 20». */}
+                    <span className="ml-0.5 text-[19px] font-semibold tracking-normal">{` ${portada.cifra.de}`}</span>
                   </p>
                 ) : (
                   <p className="titulo text-[26px] leading-[1.05]">{portada.palabra}</p>
@@ -372,6 +423,8 @@ function FichaClase({
           aria-expanded={confirmando}
           className={cx(
             "absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-hoja/90 text-tinta-2 shadow-suave",
+            // El contorno de foco cae sobre la portada: en las oscuras va en hoja (≥ 3:1).
+            portada.oscuro && "sobre-oscuro",
             "transition-[opacity,background-color,color] duration-200 hover:bg-hoja hover:text-tinta",
             confirmando
               ? "opacity-100"

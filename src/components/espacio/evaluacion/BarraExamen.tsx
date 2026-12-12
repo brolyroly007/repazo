@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Boton, cx } from "../../ui";
 
 /*
- * Barra del modo examen (SPEC §9.3): pizarra-oscuro, pegada bajo la cabecera.
+ * Barra del modo examen: pizarra-oscuro, pegada bajo la cabecera.
  * El reloj NO lleva aria-live (sería un anuncio por segundo): una región aparte avisa
  * solo a los 5 minutos y en el último minuto.
  */

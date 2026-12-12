@@ -6,7 +6,7 @@ import { Aparecer } from "../../movimiento";
 import { Rotulo, Tarjeta, cx } from "../../ui";
 
 /*
- * Resumen de una página (§9.2): una hoja para leer (Literata) y, al lado o debajo, los conceptos.
+ * Resumen de una página: una hoja para leer (Literata) y, al lado o debajo, los conceptos.
  * «Para recordar» se resalta con el marcador una sola vez, cuando se ve. Sin cursiva.
  */
 

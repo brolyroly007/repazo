@@ -5,7 +5,7 @@ import type { Apuntes as ApuntesDatos } from "@/lib/esquemas";
 import { Rotulo, cx } from "../../ui";
 
 /*
- * Apuntes por tema (§9.2): un acordeón numerado sobre UNA sola hoja. Cada tema trae el minuto
+ * Apuntes por tema: un acordeón numerado sobre UNA sola hoja. Cada tema trae el minuto
  * de la grabación donde se explicó, el ejemplo (mostaza) y las confusiones típicas (coral).
  */
 

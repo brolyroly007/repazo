@@ -3,16 +3,16 @@
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { reintentar, ultimoIntento } from "@/lib/cliente/conductor";
 import type { ActividadAgente, AgenteId, Clase, Paso } from "@/lib/tipos";
-import { CabeceraPaso, TrabajandoAgente } from "../agentes-piezas";
+import { CabeceraPaso, PasoPendiente, TrabajandoAgente } from "../agentes-piezas";
 import { Subrayado } from "../marca";
 import { RetratoAgente } from "../RetratoAgente";
-import { Aviso, Cifra, FilaCifras, Icono, Marco, Pestanas, cx, estiloBoton, idPanel, idPestana, plural } from "../ui";
+import { Aviso, Cifra, FilaCifras, Icono, Pestanas, cx, estiloBoton, idPanel, idPestana, plural } from "../ui";
 import { OtraForma } from "./plan/OtraForma";
 import { Practica } from "./plan/Practica";
 import { Salidas } from "./plan/Salidas";
 import { Semana, fechaCorta, minutosDe } from "./plan/Semana";
 
-/* Paso 5 · Plan de repaso (SPEC §9.5): cabecera rosa del Planificador y, montada sobre su
+/* Paso 5 · Plan de repaso: cabecera rosa del Planificador y, montada sobre su
    borde, una superficie con pestañas (Agenda · Explicado de otra forma · Práctica) que toma
    el color del agente que hizo cada parte. Las tarjetas blancas van siempre sobre ese color. */
 
@@ -76,23 +76,15 @@ export function PanelPlan({ clase, onIr }: { clase: Clase; onIr: (p: Paso) => vo
   if (!sim?.correccion || !diag) {
     const falta = sim?.correccion ? "diagnostico" : "simulacro";
     return (
-      <Marco tono="var(--color-papel-2)" className="p-8 text-center sm:p-10">
-        <div className="flex justify-center">
-          <RetratoAgente id="planificador" forma="cuadro" tamano={72} apagado />
-        </div>
-        <h2 className="titulo mt-5 text-panel text-tinta">
-          {falta === "simulacro"
-            ? "Tu plan aparecerá después de tu simulacro."
-            : "Tu plan aparecerá cuando esté tu diagnóstico."}
-        </h2>
-        <p className="mx-auto mt-2 max-w-[48ch] text-[16px] leading-[26px] text-tinta-2">
-          Con tu nota, el Planificador agenda sesiones cortas solo de los temas que necesites repasar, antes de tu
-          examen.
-        </p>
-        <button type="button" className={cx(estiloBoton("principal", "md"), "mt-6")} onClick={() => onIr(falta)}>
-          {falta === "simulacro" ? "Ir al simulacro" : "Ver mi diagnóstico"} <Icono nombre="flecha" tamano={18} />
-        </button>
-      </Marco>
+      <PasoPendiente
+        agente="planificador"
+        anticipo="plan"
+        rotulo="Paso 5 · Plan de repaso"
+        titulo={falta === "simulacro" ? "Tu plan aparece después de tu simulacro" : "Tu plan aparece cuando esté tu diagnóstico"}
+        detalle="Con tu nota, el Planificador agenda sesiones cortas solo de los temas que necesites repasar, antes de tu examen."
+        boton={falta === "simulacro" ? "Ir al simulacro" : "Ver mi diagnóstico"}
+        onClick={() => onIr(falta)}
+      />
     );
   }
 
@@ -188,7 +180,7 @@ export function PanelPlan({ clase, onIr }: { clase: Clase; onIr: (p: Paso) => vo
     contenidoAgenda = (
       <TrabajandoAgente
         agente="planificador"
-        titulo="El Planificador está buscando tus horas libres"
+        titulo="El Planificador está agendando tus sesiones"
         detalle={ultimoMsg(movs, "planificador")}
         entregables={[
           ...diag.sesiones.map((s) => {
@@ -266,7 +258,7 @@ export function PanelPlan({ clase, onIr }: { clase: Clase; onIr: (p: Paso) => vo
   return (
     <CabeceraPaso
       agentes={["planificador"]}
-      rotulo="Paso 5 · Tu plan"
+      rotulo="Paso 5 · Plan de repaso"
       titulo={
         <>
           Tu plan hasta el{" "}

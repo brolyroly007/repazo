@@ -14,10 +14,10 @@ import { Subrayado } from "@/components/marca";
 import { Aparecer } from "@/components/movimiento";
 
 /*
- * Portada «/» (SPEC §7). Server Component estático: no lee la fecha ni usa azar.
+ * Portada «/». Server Component estático: no lee la fecha ni usa azar.
  * Las islas cliente viven dentro de cada pieza (NuevaClase, TusClases, VideoUnaVez,
  * EnlaceTusClases, ContinuarClase, GaleriaPasos, Aparecer).
- * Orden (§7.0): cabecera → hero → #nueva → #tus-clases → banda del equipo → 3 splits →
+ * Orden: cabecera → hero → #nueva → #tus-clases → banda del equipo → 3 splits →
  * prueba real → preguntas → cierre → pie.
  */
 export default function Inicio() {
@@ -41,9 +41,9 @@ export default function Inicio() {
               clase
             </Subrayado>
           </h2>
-          <p className="mx-auto mt-4 max-w-[640px] px-2 text-center text-bajada text-tinta-2">
-            Graba la clase mientras la ves, sube la grabación o los archivos que te dejaron, y dinos cuándo es el
-            examen.
+          <p className="mx-auto mt-4 max-w-[640px] px-2 text-center text-bajada text-balance text-tinta-2">
+            Graba la clase mientras la ves, sube la grabación o{"\u00a0"}los{"\u00a0"}archivos que{"\u00a0"}te{"\u00a0"}dejaron, y dinos cuándo
+            es el examen.
           </p>
           <div className="mt-10">
             <NuevaClase />

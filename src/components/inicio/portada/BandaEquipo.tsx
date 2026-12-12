@@ -9,12 +9,15 @@ import type { AgenteId } from "@/lib/tipos";
 import { PRUEBA } from "./datos";
 
 /*
- * Banda del equipo (SPEC §7.5): tinta a todo el ancho con sol mostaza, las 7 fichas-retrato
+ * Banda del equipo: tinta a todo el ancho con sol mostaza, las 7 fichas-retrato
  * (los «cromos» de color de la página) y una decisión del Orquestador con su porqué.
  * - Bajo 1024: estante horizontal con el Orquestador primero (asoma la ficha siguiente).
  * - Desde 1024: las 7 en línea, el Orquestador al centro, 1,2× más grande y 24 px más arriba.
  * Las fichas aparecen UNA vez desde el centro hacia afuera; luego el Orquestador gana su
  * anillo mostaza (pop).
+ * Debajo de cada ficha va una versión corta de lo que hace (3 líneas como máximo): los
+ * textos de AGENTES miden 88–128 caracteres y daban columnas de 4 a 6 líneas, cada una de un alto.
+ * El rol va en una sola línea (12/700): los tres que no cabían en 127 px van más cortos.
  */
 
 type ConVariables = CSSProperties & Record<`--${string}`, string | number | undefined>;
@@ -31,7 +34,25 @@ const ORDEN: AgenteId[] = [
 ];
 const CENTRO = ORDEN.indexOf("orquestador");
 
-/** Fondo de cada retrato (§4.5): la franja del nombre lo continúa sin costura. */
+/** Lo que hace cada agente, en 45–60 caracteres (3 líneas a 148 px). */
+const HACE_CORTO: Record<AgenteId, string> = {
+  transcriptor: "Pasa tu clase a texto con el minuto de cada parte.",
+  lector: "Saca el contenido de tus PDF, diapositivas y fotos.",
+  redactor: "Escribe tu resumen, apuntes por tema y diapositivas.",
+  orquestador: "Lee tu clase, reparte el trabajo y decide qué repasar.",
+  examinador: "Te toma el simulacro con reloj y, después, la reevaluación.",
+  corrector: "Te pone nota y mide cuánto dominas cada tema.",
+  planificador: "Agenda sesiones cortas de lo que te falta, en tu horario.",
+};
+
+/** Rol en una línea: solo cambian los que no caben a 12 px en la franja de 148 px. */
+const ROL_CORTO: Partial<Record<AgenteId, string>> = {
+  redactor: "Escribe apuntes",
+  examinador: "Arma exámenes",
+  planificador: "Agenda repasos",
+};
+
+/** Fondo de cada retrato: la franja del nombre lo continúa sin costura. */
 const FONDO_RETRATO: Record<AgenteId, string> = {
   orquestador: "#14635d",
   transcriptor: "#eb6950",
@@ -76,7 +97,7 @@ function Ficha({ id }: { id: AgenteId }) {
             className="!shadow-none"
           />
           <div
-            className="px-[9%] pt-[0.45rem] pb-[0.65rem] xl:pt-2 xl:pb-3"
+            className="px-[7%] pt-[0.45rem] pb-[0.65rem] xl:pt-2 xl:pb-3"
             style={{ background: FONDO_RETRATO[id], color: a.sobreColor }}
           >
             <p
@@ -87,8 +108,8 @@ function Ficha({ id }: { id: AgenteId }) {
             >
               {a.nombre}
             </p>
-            <p className="mt-0.5 min-h-[2lh] text-[10.5px] leading-[1.25] font-bold tracking-[0.06em] uppercase lg:hidden xl:block xl:text-[11px] 3xl:min-h-0 3xl:text-[12px]">
-              {a.rol}
+            <p className="mt-0.5 text-[12px] leading-[1.25] font-bold tracking-[0.04em] whitespace-nowrap uppercase lg:hidden xl:block">
+              {ROL_CORTO[id] ?? a.rol}
             </p>
           </div>
         </div>
@@ -97,12 +118,12 @@ function Ficha({ id }: { id: AgenteId }) {
       {/* Lo que hace (bajo la ficha). En 1024 no va: el nombre ya está en la ficha. */}
       <p
         className={cx(
-          "animate-revelar self-start text-[14px] leading-[21px] text-sobre-tinta-2 lg:hidden xl:block",
+          "animate-revelar self-start line-clamp-3 text-[14px] leading-[21px] text-balance text-sobre-tinta-2 lg:hidden xl:line-clamp-3",
           jefe && "lg:-mt-6 xl:text-sobre-tinta",
         )}
         style={{ "--retraso": `${distancia * 90 + 60}ms` } as ConVariables}
       >
-        {a.hace}
+        {HACE_CORTO[id]}
       </p>
     </li>
   );
@@ -124,9 +145,9 @@ export function BandaEquipo() {
         <h2 className="titulo mt-3 text-seccion text-hoja">
           No es un chat. Es un <Subrayado forma={3}>equipo</Subrayado>.
         </h2>
-        <p className="mx-auto mt-5 max-w-[640px] text-bajada text-sobre-tinta">
-          Siete agentes con una tarea cada uno. El Orquestador lee tu clase, reparte el trabajo y anota por qué
-          decide cada cosa.
+        <p className="mx-auto mt-5 max-w-[640px] text-bajada text-balance text-sobre-tinta">
+          Siete agentes con una tarea cada uno. El{"\u00a0"}Orquestador lee{"\u00a0"}tu{"\u00a0"}clase, reparte el{"\u00a0"}trabajo y anota
+          por qué decide cada cosa.
         </p>
       </div>
 

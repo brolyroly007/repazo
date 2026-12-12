@@ -310,7 +310,7 @@ export function titularDominio(dominio: DominioTema[]): string {
 
 /** «Listo para el examen» · «Un refuerzo más» · «Repasar de nuevo» («» si no hay). */
 export function textoSiguientePaso(s: ResumenClase["siguientePaso"]): string {
-  if (s === "listo_para_examen") return "Listo para el examen";
+  if (s === "listo_para_examen") return "Todo listo para el examen";
   if (s === "un_refuerzo_mas") return "Un refuerzo más";
   if (s === "repasar_de_nuevo") return "Repasar de nuevo";
   return "";

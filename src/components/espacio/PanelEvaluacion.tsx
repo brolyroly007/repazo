@@ -12,9 +12,8 @@ import { fechaHoraLegible } from "@/lib/fechas";
 import type { AgenteId, Clase, Paso } from "@/lib/tipos";
 import { RetratoAgente } from "../RetratoAgente";
 import { AGENTES } from "../agentes";
-import { CabeceraPaso, TarjetaDecision, TrabajandoAgente, fraccionDe, ultimoDe } from "../agentes-piezas";
+import { CabeceraPaso, PasoPendiente, TarjetaDecision, TrabajandoAgente, fraccionDe, ultimoDe } from "../agentes-piezas";
 import { resumenClase } from "../estadoClase";
-import { IlusCuadernoVacio } from "../ilustraciones";
 import { AnilloAvance, Aviso, Boton, Chip, Icono, Marco, Rotulo, Tarjeta, cx, plural } from "../ui";
 import { RendirExamen, ResultadoExamen } from "./Examen";
 import { CierreCiclo } from "./evaluacion/CierreCiclo";
@@ -22,46 +21,12 @@ import { PlanPropuesto } from "./evaluacion/PlanPropuesto";
 import { BarraNivel, NIVELES, ResultadoSimulacro, nombreTema, porcentaje, sinCortes } from "./evaluacion/ResultadoSimulacro";
 
 /*
- * Pasos 3, 4 y 6 (SPEC §9.3, §9.4 y §9.6): simulacro, diagnóstico y reevaluación.
+ * Pasos 3, 4 y 6: simulacro, diagnóstico y reevaluación.
  * Cada panel es un @container: sus cortes dependen del ancho del panel (604 px a 1024,
  * 796 a 1280, 988 a 1920 y 860 en modo examen), no del ancho de la ventana.
  */
 
 /* ---------- Piezas comunes ---------- */
-
-/** Paso pendiente: marco papel, el retrato apagado del agente del paso, una frase y el paso que falta. */
-function Pendiente({
-  agente,
-  ilustracion,
-  texto,
-  detalle,
-  boton,
-  onClick,
-}: {
-  agente: AgenteId;
-  ilustracion?: boolean;
-  texto: string;
-  detalle?: string;
-  boton?: string;
-  onClick?: () => void;
-}) {
-  return (
-    <Marco tono="var(--color-papel-2)" className="flex flex-col items-center p-8 text-center sm:p-10">
-      {ilustracion ? (
-        <IlusCuadernoVacio className="h-auto w-[160px]" />
-      ) : (
-        <RetratoAgente id={agente} forma="cuadro" tamano={72} apagado encuadre="busto" />
-      )}
-      <p className="titulo mt-5 max-w-[34ch] text-tarjeta text-tinta">{texto}</p>
-      {detalle && <p className="mt-1.5 max-w-[46ch] text-[15px] leading-[22px] text-tinta-2">{detalle}</p>}
-      {boton && onClick && (
-        <Boton variante="secundario" className="mt-6" onClick={onClick}>
-          {boton} <Icono nombre="flecha" />
-        </Boton>
-      )}
-    </Marco>
-  );
-}
 
 /** Error de un paso: el título dice el problema, el aviso trae el detalle y va el botón de siempre. */
 function PanelError({
@@ -155,9 +120,12 @@ export function PanelSimulacro({ clase, onIr }: { clase: Clase; onIr: (p: Paso) 
       }
       return (
         <Panel>
-          <Pendiente
+          <PasoPendiente
             agente="examinador"
-            texto="Tu simulacro aparece cuando el equipo termine de leer tu clase."
+            anticipo="examen"
+            rotulo="Paso 3 · Simulacro"
+            titulo="Tu simulacro llega cuando el equipo lea tu clase"
+            detalle="El Examinador arma preguntas de todos los temas, con el peso que les dio tu profe."
             boton={clase.pasos.captura !== "listo" ? "Ver mi clase" : "Ver mi material"}
             onClick={() => onIr(clase.pasos.captura !== "listo" ? "captura" : "material")}
           />
@@ -239,13 +207,15 @@ export function PanelDiagnostico({ clase, onIr }: { clase: Clase; onIr: (p: Paso
   if (!intento?.correccion) {
     return (
       <Panel>
-        <Pendiente
+        <PasoPendiente
           agente="corrector"
-          ilustracion
-          texto="Primero haz tu simulacro."
+          anticipo="diagnostico"
+          rotulo="Paso 4 · Diagnóstico"
+          titulo="Primero haz tu simulacro"
           detalle="Con tu nota sabremos qué repasar."
           boton="Ir al simulacro"
           onClick={() => onIr("simulacro")}
+          temas={temas.map((t) => t.nombre)}
         />
       </Panel>
     );
@@ -284,7 +254,7 @@ export function PanelDiagnostico({ clase, onIr }: { clase: Clase; onIr: (p: Paso
   const dominio = intento.correccion.dominio;
   const idsRepasar = new Set(d.temas_a_repasar.map((t) => t.tema_id));
   const fuera = dominio.filter((x) => !idsRepasar.has(x.tema_id));
-  const tituloFuera = fuera.every((x) => x.nivel === "domina") ? "Ya lo dominas" : "Fuera del repaso";
+  const tituloFuera = `${fuera.every((x) => x.nivel === "domina") ? "Ya dominas" : "Fuera del repaso"} · ${plural(fuera.length, "tema", "temas")}`;
 
   return (
     <Panel className="space-y-8">
@@ -308,7 +278,7 @@ export function PanelDiagnostico({ clase, onIr }: { clase: Clase; onIr: (p: Paso
             </div>
             <div className="min-w-0">
               <Rotulo as="h2" color="var(--color-petroleo-suave)">
-                Diagnóstico
+                Paso 4 · Diagnóstico
               </Rotulo>
               <p className="titulo mt-2 text-[22px] leading-[30px] text-hoja sm:text-[28px] sm:leading-9">
                 {sinCortes(d.mensaje_estudiante)}
@@ -316,32 +286,35 @@ export function PanelDiagnostico({ clase, onIr }: { clase: Clase; onIr: (p: Paso
             </div>
           </div>
           {/* Los rótulos de las columnas van sobre el bloque, alineados con las tarjetas de abajo */}
-          <div className="-mx-4 mt-8 grid gap-5 sm:-mx-6 @3xl:grid-cols-[1.4fr_1fr]">
+          <div className="-mx-4 mt-8 grid gap-5 sm:-mx-6 @3xl:grid-cols-[1.25fr_1fr]">
             <Rotulo as="h3" color="var(--color-petroleo-suave)" className="px-6">
               Vas a repasar · {plural(d.temas_a_repasar.length, "tema", "temas")}
             </Rotulo>
             {fuera.length > 0 && (
               <Rotulo as="h3" color="var(--color-petroleo-suave)" className="hidden px-5 @3xl:block">
-                {tituloFuera} · {fuera.length}
+                {tituloFuera}
               </Rotulo>
             )}
           </div>
         </div>
 
-        {/* Sobre su borde: lo flojo grande y lo dominado chico */}
-        <div className="relative z-10 -mt-10 grid items-start gap-5 px-2 sm:px-4 @3xl:grid-cols-[1.4fr_1fr]">
+        {/*
+          Sobre su borde: lo flojo grande y lo dominado chico. Las dos columnas terminan a la
+          misma altura: la rejilla estira las dos y cada una reparte su alto entre sus filas.
+        */}
+        <div className="relative z-10 -mt-10 grid gap-5 px-2 sm:px-4 @3xl:grid-cols-[1.25fr_1fr]">
           {d.temas_a_repasar.length === 0 ? (
             <Tarjeta className="p-6">
               <p className="text-[16px] leading-6 text-tinta-2">Nada urgente: dominas todos los temas.</p>
             </Tarjeta>
           ) : (
-            <ul className="space-y-4">
+            <ul className="flex flex-col gap-4">
               {d.temas_a_repasar.map((t) => {
                 const dom = dominio.find((x) => x.tema_id === t.tema_id);
                 const n = NIVELES[dom?.nivel ?? "flojo"];
                 const alta = t.prioridad === "alta";
                 return (
-                  <li key={t.tema_id}>
+                  <li key={t.tema_id} className="grid flex-1">
                     <Tarjeta className="p-6">
                       <div className="flex items-start justify-between gap-4">
                         {dom && (
@@ -368,16 +341,16 @@ export function PanelDiagnostico({ clase, onIr }: { clase: Clase; onIr: (p: Paso
           )}
 
           {fuera.length > 0 && (
-            <div>
+            <div className="flex flex-col">
               <Rotulo as="h3" color="var(--color-salvia-oscuro)" className="mt-3 mb-3 px-1 @3xl:hidden">
-                {tituloFuera} · {fuera.length}
+                {tituloFuera}
               </Rotulo>
-              <Tarjeta className="p-5">
-                <ul className="divide-y divide-[rgb(30_26_22/0.09)]">
+              <Tarjeta className="flex flex-1 flex-col px-5 py-3">
+                <ul className="flex flex-1 flex-col divide-y divide-[rgb(30_26_22/0.09)]">
                   {fuera.map((x) => {
                     const n = NIVELES[x.nivel];
                     return (
-                      <li key={x.tema_id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                      <li key={x.tema_id} className="flex flex-1 items-center gap-3 py-2.5">
                         <AnilloAvance
                           valor={x.porcentaje / 100}
                           etiqueta={porcentaje(x.porcentaje)}
@@ -427,6 +400,24 @@ export function PanelDiagnostico({ clase, onIr }: { clase: Clase; onIr: (p: Paso
 
 /* ---------- 6. Reevaluación ---------- */
 
+/**
+ * Los temas que va a medir la reevaluación. Es la misma regla que `temasAReevaluar` del
+ * conductor: lo que el último ajuste no dio por dominado; si no hay ajuste, lo que el
+ * diagnóstico mandó repasar (o lo de las sesiones) y, en último caso, los 2 primeros temas.
+ */
+function temasAMedir(clase: Clase): string[] {
+  const deAjuste = clase.ajuste?.temas.filter((t) => t.estado !== "dominado").map((t) => t.tema_id);
+  if (deAjuste?.length) return deAjuste;
+  const dominio = ultimoIntento(clase, "simulacro")?.correccion?.dominio ?? [];
+  const pedidos = new Set(clase.diagnostico?.temas_a_repasar.map((t) => t.tema_id) ?? []);
+  const flojos = dominio.filter((x) => pedidos.has(x.tema_id));
+  if (flojos.length) return flojos.map((x) => x.tema_id);
+  const deSesiones = new Set(clase.diagnostico?.sesiones.flatMap((s) => s.tema_ids) ?? []);
+  const deLasSesiones = dominio.filter((x) => deSesiones.has(x.tema_id));
+  if (deLasSesiones.length) return deLasSesiones.map((x) => x.tema_id);
+  return clase.analisis?.temas.slice(0, 2).map((t) => t.id) ?? [];
+}
+
 export function PanelReevaluacion({ clase, onIr }: { clase: Clase; onIr: (p: Paso) => void }) {
   const temas = clase.analisis?.temas ?? [];
   const sim = ultimoIntento(clase, "simulacro");
@@ -441,9 +432,12 @@ export function PanelReevaluacion({ clase, onIr }: { clase: Clase; onIr: (p: Pas
     const faltaSimulacro = !sim?.correccion;
     return (
       <Panel>
-        <Pendiente
+        <PasoPendiente
           agente="orquestador"
-          texto="La reevaluación llega después de tu simulacro y tu plan de repaso."
+          anticipo="reevaluacion"
+          rotulo="Paso 6 · Reevaluación"
+          titulo="La reevaluación llega después de tu plan de repaso"
+          detalle="Con preguntas nuevas de tus temas flojos, para ver si de verdad mejoraste."
           boton={faltaSimulacro ? "Ir al simulacro" : "Ver mi diagnóstico"}
           onClick={() => onIr(faltaSimulacro ? "simulacro" : "diagnostico")}
         />
@@ -469,7 +463,7 @@ export function PanelReevaluacion({ clase, onIr }: { clase: Clase; onIr: (p: Pas
   }
 
   const esperandoAjuste = !!reev && !clase.ajuste;
-  const aMedir = clase.diagnostico.temas_a_repasar.map((t) => t.tema_id);
+  const aMedir = temasAMedir(clase);
 
   if (estado === "en_curso") {
     return (
@@ -592,7 +586,18 @@ export function PanelReevaluacion({ clase, onIr }: { clase: Clase; onIr: (p: Pas
   }
 
   return (
-    <Panel>
+    <Panel className="space-y-8">
+      {/* «Otra reevaluación» falló: el resultado anterior sigue abajo, pero se avisa y se puede reintentar. */}
+      {estado === "error" && (
+        <Tarjeta className="p-5 sm:p-6">
+          <Aviso tipo="error" titulo="No se pudo preparar tu nueva reevaluación">
+            {clase.errores.reevaluacion || "Algo falló al preparar tus preguntas."}
+          </Aviso>
+          <Boton className="mt-4" onClick={() => void reintentar(clase.id, "reevaluacion")}>
+            <Icono nombre="reintentar" /> Reintentar
+          </Boton>
+        </Tarjeta>
+      )}
       <CierreCiclo
         clase={clase}
         reev={reev}

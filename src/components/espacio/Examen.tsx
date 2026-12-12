@@ -19,7 +19,7 @@ import {
 } from "./evaluacion/ResultadoSimulacro";
 
 /*
- * Rendir un examen con tiempo y mostrar su resultado (SPEC §9.3).
+ * Rendir un examen con tiempo y mostrar su resultado.
  * Conserva sus exports y firmas: NIVELES, colorNota, Nota, RendirExamen, DominioPorTema y
  * ResultadoExamen. Las piezas viven en ./evaluacion.
  */

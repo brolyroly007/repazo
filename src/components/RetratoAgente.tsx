@@ -136,7 +136,9 @@ export function RetratoAgente({
             src={a.retrato}
             width={768}
             height={768}
-            sizes={`${Math.round(tamano)}px`}
+            // La imagen se agranda con scale(): se pide al tamaño AGRANDADO (si no, sale borrosa).
+            // La ficha llena su contenedor y `tamano` ya es más que lo que se ve.
+            sizes={`${Math.round(ficha ? tamano : tamano * recorte.escala)}px`}
             alt={etiqueta ?? ""}
             preload={preload}
             draggable={false}

@@ -6,7 +6,7 @@ import { RetratoAgente } from "../../RetratoAgente";
 import { Boton, Chip, Cifra, Icono, Rotulo } from "../../ui";
 
 /*
- * Antes de empezar (SPEC §9.3): bloque sólido pizarra con un resplandor cielo, las cifras del
+ * Antes de empezar: bloque sólido pizarra con un resplandor cielo, las cifras del
  * examen y el retrato del Examinador. «Empezar ahora» solo arranca el reloj local.
  * Los cortes van por el ancho del panel (@container), no de la ventana.
  */
@@ -46,7 +46,7 @@ export function AntesDeEmpezar({
         <div className="mb-5 @2xl:hidden">
           <RetratoAgente id="examinador" forma="cuadro" tamano={72} encuadre="busto" />
         </div>
-        <Rotulo color="var(--color-pizarra-suave)">{tipo === "simulacro" ? "Simulacro" : "Reevaluación"}</Rotulo>
+        <Rotulo color="var(--color-pizarra-suave)">{tipo === "simulacro" ? "Paso 3 · Simulacro" : "Paso 6 · Reevaluación"}</Rotulo>
         <h2 id={idTitulo} className="titulo mt-2 text-panel text-hoja">
           {examen.titulo}
         </h2>

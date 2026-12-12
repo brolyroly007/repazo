@@ -5,8 +5,8 @@ import type { Pregunta } from "@/lib/esquemas";
 import { RetratoAgente } from "../../RetratoAgente";
 import { Boton, Cifra, Icono, Rotulo, cx, plural } from "../../ui";
 
-/* Práctica del plan (SPEC §9.5). Tarjeta propia con el aspecto de las preguntas del simulacro
-   (§9.3), sin importar nada de la evaluación. Se corrige al instante y no cuenta para la nota.
+/* Práctica del plan. Tarjeta propia con el aspecto de las preguntas del simulacro,
+   sin importar nada de la evaluación. Se corrige al instante y no cuenta para la nota.
    La superficie pizarra-suave sobre la que van las tarjetas la pone PanelPlan. */
 
 const LETRAS = ["A", "B", "C", "D", "E", "F"];
@@ -218,27 +218,38 @@ export function Practica({ preguntas, nombre }: { preguntas: Pregunta[]; nombre:
   const bien = multiples.filter((p) => elegidas[p.id] === p.correcta).length;
   const respondidas = multiples.filter((p) => elegidas[p.id] !== undefined).length;
   const abiertas = preguntas.length - multiples.length;
+  const paraEscribir = abiertas ? plural(abiertas, "pregunta para escribir", "preguntas para escribir") : "";
 
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 px-2 pb-5 pt-1 sm:px-3">
-        {multiples.length > 0 && (
-          <Cifra
-            valor={
-              <span key={bien} className="inline-block animate-pop">
-                {bien}
-              </span>
-            }
-            unidad={` de ${multiples.length}`}
-            etiqueta="correctas"
-            punto="var(--color-salvia)"
-            nota={`${
-              respondidas < multiples.length
-                ? `${multiples.length - respondidas} por responder`
-                : "Ya las respondiste todas"
-            }${abiertas ? ` · ${plural(abiertas, "pregunta para escribir", "preguntas para escribir")}` : ""}`}
-          />
-        )}
+        {/* Antes de responder la primera no hay nota que mostrar («0 de 6» se leía como un cero):
+            se cuenta cuántas preguntas hay. Desde la primera respuesta, las correctas. */}
+        {multiples.length > 0 &&
+          (respondidas === 0 ? (
+            <Cifra
+              valor={multiples.length}
+              etiqueta={multiples.length === 1 ? "pregunta para marcar" : "preguntas para marcar"}
+              punto="var(--color-salvia)"
+              nota={paraEscribir ? `Y ${paraEscribir}` : undefined}
+            />
+          ) : (
+            <Cifra
+              valor={
+                <span key={bien} className="inline-block animate-pop">
+                  {bien}
+                </span>
+              }
+              unidad={` de ${multiples.length}`}
+              etiqueta="correctas"
+              punto="var(--color-salvia)"
+              nota={`${
+                respondidas < multiples.length
+                  ? `${multiples.length - respondidas} por responder`
+                  : "Ya las respondiste todas"
+              }${paraEscribir ? ` · ${paraEscribir}` : ""}`}
+            />
+          ))}
         <div className="flex max-w-[44ch] items-start gap-3">
           <RetratoAgente id="examinador" tamano={32} encuadre="cara" className="mt-0.5" />
           <p className="text-[14px] leading-5 text-tinta-2">

@@ -2,10 +2,14 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree, Literata } from "next/font/google";
 import "./globals.css";
 
+// `subsets` solo decide qué se PRECARGA: el español entero (á é í ó ú ñ ü ¿ ¡ « ») está en
+// «latin». Los @font-face de latin-ext siguen declarados y solo se bajan si aparece un carácter
+// de ese rango (así no se precargan ~62 KB que ninguna página usa).
+
 // Títulos (600), cifras (700, `.cifra`, angostas con el eje wdth) y logo (800).
 const display = Bricolage_Grotesque({
   variable: "--fuente-display",
-  subsets: ["latin", "latin-ext"],
+  subsets: ["latin"],
   axes: ["opsz", "wdth"], // variable 200–800; con axes NO se pasa weight
   display: "swap",
 });
@@ -13,7 +17,7 @@ const display = Bricolage_Grotesque({
 // Interfaz: cuerpo 400, meta y pestañas 500, botones y nombres 600, rótulos 700.
 const texto = Figtree({
   variable: "--fuente-texto",
-  subsets: ["latin", "latin-ext"],
+  subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
@@ -21,7 +25,7 @@ const texto = Figtree({
 // Solo lo que se lee para estudiar (`.lectura`, `.lectura-grande`). Nunca cursiva.
 const lectura = Literata({
   variable: "--fuente-lectura",
-  subsets: ["latin", "latin-ext"],
+  subsets: ["latin"],
   axes: ["opsz"],
   style: ["normal"],
   display: "swap",

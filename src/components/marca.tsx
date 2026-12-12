@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cx } from "./ui";
 
-/* Marca y énfasis. Sin "use client": lo importa el servidor. API congelada (SPEC §5.2). */
+/* Marca y énfasis. Sin "use client": lo importa el servidor. API congelada. */
 
 type ConVariables = CSSProperties & Record<`--${string}`, string | number | undefined>;
 

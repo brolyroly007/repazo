@@ -6,14 +6,15 @@ import { RetratoAgente } from "@/components/RetratoAgente";
 import { Icono, cx, estiloBoton } from "@/components/ui";
 
 /*
- * Cierre de la portada (SPEC §7.11): bloque petróleo sólido con luz arriba a la izquierda y
- * sol mostaza abajo a la derecha, los 7 retratos que aparecen uno por uno y el botón claro.
+ * Cierre de la portada: bloque petróleo sólido con luz arriba a la izquierda y un petróleo más
+ * claro abajo a la derecha (el mostaza sobre petróleo daba un verde oliva apagado detrás del
+ * botón), los 7 retratos que aparecen uno por uno y el botón claro.
  */
 
 type ConVariables = CSSProperties & Record<`--${string}`, string | number | undefined>;
 
 const FONDO =
-  "radial-gradient(60% 80% at 0% 0%, rgb(255 255 255 / 0.09), transparent 70%), radial-gradient(50% 70% at 100% 100%, rgb(229 164 54 / 0.22), transparent 70%)";
+  "radial-gradient(60% 80% at 0% 0%, rgb(255 255 255 / 0.09), transparent 70%), radial-gradient(50% 70% at 100% 100%, rgb(45 140 130 / 0.35), transparent 70%)";
 
 export function Cierre() {
   return (
@@ -33,9 +34,9 @@ export function Cierre() {
       >
         <div className="min-w-0">
           <h2 className="titulo max-w-[780px] text-cierre text-hoja">
-            Llega al examen sabiendo qué <Subrayado forma={2}>repasar</Subrayado>.
+            Llega al examen sabiendo{"\u00a0"}qué <Subrayado forma={2}>repasar</Subrayado>.
           </h2>
-          <p className="mt-5 max-w-[560px] text-bajada text-petroleo-suave">
+          <p className="mt-5 max-w-[560px] text-bajada text-balance text-petroleo-suave">
             Sube tu clase de hoy. En unos minutos tienes tus apuntes y tu simulacro.
           </p>
         </div>

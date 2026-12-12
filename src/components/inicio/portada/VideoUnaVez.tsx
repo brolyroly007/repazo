@@ -6,12 +6,15 @@ import { useMovimientoReducido } from "@/components/movimiento";
 import { Icono, cx } from "@/components/ui";
 
 /*
- * Video ilustrativo de la portada (SPEC §6).
+ * Video ilustrativo de la portada.
  * - Se reproduce UNA vez cuando se ve al 50 % y queda en su último cuadro (sin `loop`).
  * - Un ref recuerda que ya terminó: al volver con <Activity> no se repite.
  * - Se pausa en la limpieza de useLayoutEffect y desconecta el observador.
  * - Con movimiento reducido solo se muestra el póster.
  * - Botón «Pausar video» / «Reproducir video» (WCAG 2.2.2) y la etiqueta «Video ilustrativo».
+ *   No aparece mientras el video espera a verse (no hay nada que pausar: el póster está quieto);
+ *   sale con «Pausar» cuando arranca. Su foco va en dos tonos (hoja + tinta): el video cambia de
+ *   luz cuadro a cuadro y un contorno de un solo color se perdía sobre el último cuadro oscuro.
  * Quien lo usa le da el tamaño con `className` (aspect-ratio, radio, sombra).
  */
 
@@ -90,15 +93,9 @@ export function VideoUnaVez({
   function alternar() {
     const el = ref.current;
     if (!el) return;
-    if (estado === "reproduciendo" || (estado === "espera" && !el.paused)) {
+    if (estado === "reproduciendo") {
       cerrado.current = true;
       el.pause();
-      setEstado("pausado");
-      return;
-    }
-    if (estado === "espera") {
-      // Todavía no arrancó: la persona prefiere que no se mueva.
-      cerrado.current = true;
       setEstado("pausado");
       return;
     }
@@ -107,7 +104,7 @@ export function VideoUnaVez({
     el.play().catch(() => setEstado("pausado"));
   }
 
-  const enMovimiento = estado === "reproduciendo" || estado === "espera";
+  const enMovimiento = estado === "reproduciendo";
 
   return (
     <div
@@ -144,12 +141,12 @@ export function VideoUnaVez({
         <span className="inline-flex h-6 items-center rounded-full bg-tinta/70 px-2.5 text-[12px] font-semibold text-hoja">
           Video ilustrativo
         </span>
-        {!reducido && (
+        {!reducido && estado !== "espera" && (
           <button
             type="button"
             onClick={alternar}
             aria-label={enMovimiento ? "Pausar video" : "Reproducir video"}
-            className="grid size-8 place-items-center rounded-full bg-hoja/85 text-tinta shadow-suave backdrop-blur-sm transition-colors duration-200 hover:bg-hoja"
+            className="grid size-8 place-items-center rounded-full bg-hoja/85 text-tinta shadow-suave backdrop-blur-sm transition-colors duration-200 hover:bg-hoja focus-visible:outline-hoja! focus-visible:shadow-[0_0_0_8px_var(--color-tinta)]"
           >
             <Icono nombre={enMovimiento ? "pausa" : "reproducir"} tamano={16} />
           </button>

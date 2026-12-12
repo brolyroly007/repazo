@@ -24,7 +24,7 @@ import {
 import { LETRAS } from "./Pregunta";
 
 /*
- * Resultado del simulacro (SPEC §9.3), el momento grande:
+ * Resultado del simulacro, el momento grande:
  *   1. marco del color de la nota con el anillo y el titular en positivo;
  *   2. «Cuánto dominas cada tema» montado sobre su borde, con las filas flojas resaltadas;
  *   3. «Revisa tus respuestas» con pestañas.
@@ -76,7 +76,7 @@ function minutosUsados(i: Intento): number | null {
 /* ---------- Anillo de la nota ---------- */
 
 /**
- * Anillo de 200 px (148 en un panel angosto) que se llena una vez, con la nota al centro.
+ * Anillo de 200 px (148 en un panel de menos de @2xl) que se llena una vez, con la nota al centro.
  * Se escala con CSS en vez de montar dos anillos: así no se repite la animación al cambiar de ancho.
  */
 export function AnilloNota({
@@ -100,8 +100,8 @@ export function AnilloNota({
   className?: string;
 }) {
   return (
-    <div className={cx("relative size-[148px] shrink-0 @lg:size-[200px]", className)}>
-      <div className="absolute top-0 left-0 origin-top-left scale-[0.74] @lg:scale-100">
+    <div className={cx("relative size-[148px] shrink-0 @2xl:size-[200px]", className)}>
+      <div className="absolute top-0 left-0 origin-top-left scale-[0.74] @2xl:scale-100">
         <AnilloAvance valor={valor} etiqueta={etiqueta} tamano={200} grosor={12} color={color} fondo={fondo}>
           <span className="flex flex-col items-center" style={{ color: colorTexto }}>
             {centro}
@@ -114,6 +114,22 @@ export function AnilloNota({
     </div>
   );
 }
+
+/**
+ * Cómo se ordenan el anillo, la cabeza (rótulo + titular) y el cuerpo (texto y cifras) del
+ * resultado y del cierre del ciclo. Se usa en una rejilla:
+ *   · menos de @xl: todo apilado;
+ *   · @xl a @2xl (p. ej. 604 px de panel a 1024): el anillo de 148 al lado de la cabeza y el
+ *     cuerpo debajo, a todo el ancho; así el anillo no queda solo con la fila vacía a su derecha;
+ *   · desde @2xl: el anillo de 200 a la izquierda, centrado, y la cabeza y el cuerpo a su derecha.
+ */
+export const COMPOSICION_NOTA = {
+  /** Sin el espacio entre columnas: lo pone cada uno (el cierre deja lugar al sello). */
+  rejilla: "@xl:grid-cols-[auto_minmax(0,1fr)] @xl:items-center",
+  anillo: "@xl:mb-0 @2xl:row-span-2",
+  cabeza: "@2xl:self-end",
+  cuerpo: "@xl:col-span-2 @2xl:col-span-1 @2xl:self-start",
+} as const;
 
 /** Tamaño de la cifra dentro del anillo: 88 px (recortado) si es entera; más chica con decimales. */
 export function claseCifraAnillo(n: number): string {
@@ -133,23 +149,22 @@ function MarcoNota({ intento }: { intento: Intento }) {
   const flojos = c.dominio.filter((d) => d.nivel === "flojo").length;
 
   return (
-    <Marco
-      tono={tono.suave}
-      className="grid gap-7 p-6 pb-16 sm:p-10 sm:pb-20 @2xl:grid-cols-[auto_minmax(0,1fr)] @2xl:items-center @2xl:gap-10"
-    >
+    <Marco tono={tono.suave} className={cx("grid p-6 pb-16 sm:p-10 sm:pb-20 @xl:gap-x-8 @2xl:gap-x-10", COMPOSICION_NOTA.rejilla)}>
       <AnilloNota
         valor={c.nota20 / 20}
         etiqueta={`Nota: ${numeroEs(c.nota20)} de 20`}
         color={tono.color}
         centro={<span className={claseCifraAnillo(c.nota20)}>{numeroEs(c.nota20)}</span>}
-        className="drop-shadow-[0_10px_18px_rgb(74_46_20/0.14)]"
+        className={cx("mb-7 drop-shadow-[0_10px_18px_rgb(74_46_20/0.14)]", COMPOSICION_NOTA.anillo)}
       />
-      {/* La columna es su propio @container: las cifras van en una fila si caben y si no, en 2 × 2. */}
-      <div className="@container/cifras min-w-0">
-        <Rotulo color={tono.oscuro}>{intento.tipo === "simulacro" ? "Tu simulacro" : "Tu reevaluación"}</Rotulo>
+      <div className={cx("min-w-0", COMPOSICION_NOTA.cabeza)}>
+        <Rotulo color={tono.oscuro}>{intento.tipo === "simulacro" ? "Paso 3 · Simulacro" : "Paso 6 · Reevaluación"}</Rotulo>
         <h2 className="titulo mt-2 text-panel text-tinta">{titular}</h2>
+      </div>
+      {/* Este bloque es su propio @container: las cifras van en una fila si caben y si no, en 2 × 2. */}
+      <div className={cx("@container/cifras mt-3 min-w-0 @xl:mt-6 @2xl:mt-3", COMPOSICION_NOTA.cuerpo)}>
         {c.resumen && (
-          <p className="mt-3 max-w-[62ch] text-[16px] leading-[26px] text-tinta-2">{sinCortes(c.resumen)}</p>
+          <p className="max-w-[62ch] text-[16px] leading-[26px] text-tinta-2">{sinCortes(c.resumen)}</p>
         )}
         <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 @md/cifras:flex @md/cifras:flex-wrap @md/cifras:gap-x-8">
           <Cifra valor={numeroEs(c.puntaje)} unidad={` de ${numeroEs(c.maximo)}`} etiqueta="puntos" />
@@ -362,6 +377,7 @@ export function RevisionRespuestas({
   const fallas = filas.filter((f) => f.cp?.veredicto !== "correcta");
   const [vista, setVista] = useState<"fallas" | "todas">(fallas.length ? "fallas" : "todas");
   const lista = vista === "fallas" ? fallas : filas;
+  const otra = vista === "fallas" ? "todas" : "fallas";
 
   return (
     <section
@@ -405,6 +421,8 @@ export function RevisionRespuestas({
           </ol>
         )}
       </div>
+      {/* El panel de la otra pestaña existe vacío y oculto: así su aria-controls apunta a algo. */}
+      <div role="tabpanel" id={idPanel(base, otra)} aria-labelledby={idPestana(base, otra)} hidden />
     </section>
   );
 }

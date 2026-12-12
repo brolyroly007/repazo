@@ -6,10 +6,12 @@ import { AGENTES, ORDEN_AGENTES } from "../../agentes";
 import { cx } from "../../ui";
 
 /*
- * Diapositivas (§9.2): miniaturas 16:9 con su «Qué decir». La portada va en tinta a todo el
+ * Diapositivas: miniaturas 16:9 con su «Qué decir». La portada va en tinta a todo el
  * ancho; las interiores llevan una franja del color de su tema (los colores del equipo, con
  * el Examinador en pizarra, nada morado) y el cierre va en mostaza suave. Las letras se miden con el
- * ancho de cada miniatura (cqw), así se leen igual en una columna o en dos.
+ * ancho de cada miniatura (cqw), así se leen igual en una columna o en dos. Van en 2 columnas solo
+ * con el panel de 56rem (896 px) o más: más angostas, sus viñetas quedaban en 12 px junto a una
+ * nota de 16 y la diapositiva se leía peor que su nota.
  */
 
 /** Color de cada tema: los del equipo en orden, para que cada tema tenga el suyo. */
@@ -26,7 +28,7 @@ function Numero({ n, claro }: { n: number; claro?: boolean }) {
     <span
       aria-hidden
       className={cx(
-        "cifra absolute right-[3.5%] bottom-[5%] text-[length:clamp(9px,1.7cqw,13px)]",
+        "cifra absolute right-[3.5%] bottom-[5%] text-[length:clamp(10px,1.7cqw,13px)]",
         claro ? "text-sobre-tinta-2" : "text-gris",
       )}
     >
@@ -90,7 +92,7 @@ function Interior({
       {!cierre && <span aria-hidden className="absolute inset-y-0 left-0 w-[2.5%]" style={{ background: c.color }} />}
       <div className={cx("absolute inset-0 flex flex-col py-[6%] pr-[6%]", cierre ? "pl-[6%]" : "pl-[8%]")}>
         <p
-          className="truncate text-[length:clamp(9px,2.1cqw,13px)] leading-[1.3] font-bold tracking-[0.08em] uppercase"
+          className="truncate text-[length:clamp(10px,2.1cqw,13px)] leading-[1.3] font-bold tracking-[0.08em] uppercase"
           style={{ color: c.oscuro }}
         >
           {cierre ? "Para no olvidar" : (tema ?? "")}
@@ -103,7 +105,7 @@ function Interior({
           {d.puntos.slice(0, 5).map((p, j) => (
             <li
               key={j}
-              className="grid grid-cols-[1.1em_minmax(0,1fr)] items-start text-[length:clamp(10.5px,3.55cqw,17px)] leading-[1.4] text-tinta-2"
+              className="grid grid-cols-[1.1em_minmax(0,1fr)] items-start text-[length:clamp(12px,3.55cqw,17px)] leading-[1.4] text-tinta-2"
             >
               <span aria-hidden className="mt-[0.6em] block size-[0.3em] rounded-full" style={{ background: c.color }} />
               <span className="line-clamp-2">{p}</span>
@@ -125,13 +127,13 @@ export function Diapositivas({ clase, className }: { clase: Clase; className?: s
 
   return (
     <div className={cx("@container", className)}>
-      <ol className="grid grid-cols-1 gap-x-6 gap-y-8 @2xl:grid-cols-2">
+      <ol className="grid grid-cols-1 gap-x-6 gap-y-8 @[56rem]:grid-cols-2">
         {m.diapositivas.map((d, i) => {
           const portada = i === 0;
           const cierre = !portada && i === total - 1 && total > 2;
           const it = temas.findIndex((t) => t.id === d.tema_id);
           return (
-            <li key={i} className={cx("min-w-0", portada && "@2xl:col-span-2")}>
+            <li key={i} className={cx("min-w-0", portada && "@[56rem]:col-span-2")}>
               <figure>
                 {portada ? (
                   <Portada d={d} curso={curso} n={i + 1} temas={temas.length} />
@@ -144,12 +146,12 @@ export function Diapositivas({ clase, className }: { clase: Clase; className?: s
                     indiceTema={it >= 0 ? it : i}
                   />
                 )}
-                <figcaption className={cx("mt-3.5 px-1", portada && "@2xl:max-w-[62ch]")}>
+                <figcaption className={cx("mt-3.5 px-1", portada && "@[56rem]:max-w-[62ch]")}>
                   <span className="sr-only">
                     Diapositiva {i + 1} de {total}.{" "}
                   </span>
                   <span className="block text-[14px] leading-5 font-semibold text-tinta">Qué decir:</span>
-                  <span className="lectura mt-1 block text-[16px] leading-[1.6] text-tinta-2">{d.nota}</span>
+                  <span className="lectura mt-1 block text-[15px] leading-[1.6] text-tinta-2">{d.nota}</span>
                 </figcaption>
               </figure>
             </li>

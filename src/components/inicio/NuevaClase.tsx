@@ -22,9 +22,11 @@ import { useHoy } from "../movimiento";
 import { Aviso, Boton, Icono, Marco, Rotulo, Tarjeta, cx } from "../ui";
 
 /*
- * Formulario «Empieza con tu clase» (SPEC §7.3). La sección y su título los pone page.tsx;
- * aquí va todo lo de adentro: un marco mostaza con el paso 1 (cómo llega la clase) y una
+ * Formulario «Empieza con tu clase». La sección y su título los pone page.tsx;
+ * aquí va todo lo de adentro: un marco petróleo suave con el paso 1 (cómo llega la clase) y una
  * tarjeta blanca con el paso 2 (el examen). Desde 1280 van en dos columnas.
+ * El marco va en petróleo (el color del logo) y no en mostaza suave: bajo el hero mostaza, la
+ * crema mostaza fundida al papel se parecía demasiado al durazno sobre crema de Readwise.
  */
 
 type Modo = "grabar" | "subir" | "documentos" | "texto";
@@ -87,7 +89,7 @@ const OPCIONES: {
 ];
 
 /** Fondo de la zona de ilustración: el suave de la opción, un punto más hondo que el marco
-    (así «Subir la grabación», mostaza sobre mostaza, no se pierde) y que se hunde hacia abajo. */
+    (así «Pegar el texto», petróleo sobre petróleo, no se pierde) y que se hunde hacia abajo. */
 const zonaIlus = (suave: string, color: string) =>
   `linear-gradient(170deg, color-mix(in oklab, ${suave} 90%, ${color}) 30%, color-mix(in oklab, ${suave} 74%, ${color}))`;
 
@@ -354,7 +356,9 @@ function ZonaArchivos({
       />
       <Ilus className="h-[88px] w-auto sm:row-span-2 md:row-span-1" />
       <div className="min-w-0">
-        <p className="text-[17px] font-semibold leading-6 text-tinta">{titulo}</p>
+        {/* Equilibrado y con espacios fijos en el título («la grabación», «de tu clase»): si no cabe,
+            «Elige o suelta | la grabación de tu clase», sin «la» ni «de» colgando al final. */}
+        <p className="text-balance text-[17px] font-semibold leading-6 text-tinta">{titulo}</p>
         <p className="mt-1 text-[14px] leading-5 text-gris">{detalle}</p>
       </div>
       <Boton variante="secundario" tamano="md" onClick={abrir}>
@@ -649,13 +653,16 @@ export function NuevaClase() {
   }
 
   return (
-    <Marco tono="var(--color-mostaza-suave)" className="mx-auto max-w-contenido p-4 sm:p-8 xl:p-12">
+    <Marco tono="var(--color-petroleo-suave)" className="mx-auto max-w-contenido p-4 sm:p-8 xl:p-12">
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start xl:gap-10">
         {/* Paso 1 · Tu clase (desde 1280 baja 28 px: su rótulo queda a la altura del de la tarjeta del paso 2) */}
         <div className="min-w-0 xl:pt-7">
           <div className="px-1 sm:px-0">
-            <Rotulo color="var(--color-mostaza-oscuro)">Paso 1 · Tu clase</Rotulo>
-            <h3 className="titulo mt-1.5 text-tarjeta text-tinta">¿Cómo nos llega tu clase?</h3>
+            <Rotulo color="var(--color-petroleo-oscuro)">1 · Tu clase</Rotulo>
+            {/* Destino del foco cuando se borra la última clase de «Tus clases» (TusClases.tsx). */}
+            <h3 data-destino-foco tabIndex={-1} className="titulo mt-1.5 text-tarjeta text-tinta">
+              ¿Cómo nos llega tu clase?
+            </h3>
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4">
@@ -704,7 +711,7 @@ export function NuevaClase() {
             {modo === "subir" && (
               <ZonaArchivos
                 accept={ACEPTA_GRABACION}
-                titulo="Elige o suelta la grabación de tu clase"
+                titulo={"Elige o suelta la\u00a0grabación de\u00a0tu\u00a0clase"}
                 detalle="MP3, M4A, WAV, WEBM, MP4 o MOV. Si el video pesa mucho, mejor sube solo el audio."
                 Ilus={IlusGrabacion}
                 alElegir={agregar}
@@ -713,7 +720,7 @@ export function NuevaClase() {
             {modo === "documentos" && (
               <ZonaArchivos
                 accept={ACEPTA_DOCUMENTOS}
-                titulo="Elige o suelta el PDF o las fotos"
+                titulo={"Elige o suelta el\u00a0PDF o las\u00a0fotos"}
                 detalle="PDF de hasta 24 MB e imágenes de hasta 10 MB. También PowerPoint (.pptx) y Word (.docx)."
                 Ilus={IlusDocumentos}
                 alElegir={agregar}
@@ -787,7 +794,7 @@ export function NuevaClase() {
 
         {/* Paso 2 · Tu examen */}
         <Tarjeta className="p-5 sm:p-7 xl:sticky xl:top-[88px]">
-          <Rotulo color="var(--color-mostaza-oscuro)">Paso 2 · Tu examen</Rotulo>
+          <Rotulo color="var(--color-petroleo-oscuro)">2 · Tu examen</Rotulo>
           <h3 className="titulo mt-1.5 text-tarjeta text-tinta">¿Para cuándo lo necesitas?</h3>
 
           <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-1">

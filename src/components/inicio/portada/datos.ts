@@ -5,7 +5,7 @@
  * - `confirmado`: se puede afirmar en cualquier texto.
  * - `porConfirmar`: sale del JSON de ejemplo. Solo puede aparecer DENTRO de recortes
  *   de producto (tarjetas, gráficos), nunca como afirmación en un texto.
- *   Antes de grabar el video, Silver abre su clase real y corrige lo que no coincida.
+ *   Antes de publicar, estas cifras se revisan con la clase real.
  */
 
 export const PRUEBA = {
@@ -18,7 +18,7 @@ export const PRUEBA = {
     hora: "7:00 p. m.",
     minutosSesion: 30,
     reevaluacion: { dia: "mar 15", largo: "martes 15 de diciembre" },
-    estadoFinal: "Listo para el examen",
+    estadoFinal: "Todo listo para el examen",
     costo: "~US$ 1",
     transcripcion: [
       "[0:00] Buenas tardes. Hoy vemos el corazón del curso: oferta, demanda y cómo se forma el precio de equilibrio. Les aviso desde ya que esto entra sí o sí en el parcial, sobre todo la diferencia entre moverse sobre la curva y desplazar la curva, que es donde más se equivocan cada ciclo.",

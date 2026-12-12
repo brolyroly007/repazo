@@ -8,10 +8,11 @@ import { Rotulo, cx, estiloBoton } from "../../ui";
 /*
  * La hoja con el texto de la clase (paso 1, listo). Se lee en Literata: es lo que se estudia.
  * Muestra los 3 primeros párrafos y el resto se despliega con «Leer toda la clase».
- * Cada «[0:32]» pasa a ser un chip del minuto, para volver a ese punto de la grabación.
+ * Cada «[0:32]» pasa a ser un chip del minuto, para ubicar ese punto en la grabación (la app no
+ * guarda el audio: se borra apenas se transcribe).
  */
 
-/* ---------- Tipo de cada fuente (chip de texto, sin ícono; §7.3) ---------- */
+/* ---------- Tipo de cada fuente (chip de texto, sin ícono) ---------- */
 
 export const TIPOS_FUENTE: Record<TipoFuente, { texto: string; fondo: string; color: string }> = {
   audio: { texto: "Grabación", fondo: "var(--color-coral-suave)", color: "var(--color-coral-oscuro)" },
@@ -105,11 +106,26 @@ function Bloques({ bloques, primero }: { bloques: Bloque[]; primero: boolean }) 
       {bloques.map((b, i) => {
         const arriba = primero && i === 0;
         if (b.tipo === "fuente") {
+          // En el celular el nombre va entero en su propia línea, bajo el tipo y la duración
+          // (en una sola línea se cortaba en «Clase 10 - Oferta …»). Desde 640, todo en una fila.
           return (
-            <div key={i} className={cx("flex items-center gap-2.5 font-sans", arriba ? "mb-5" : "mt-10 mb-5")}>
+            <div
+              key={i}
+              className={cx(
+                "flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-sans sm:flex-nowrap",
+                arriba ? "mb-5" : "mt-10 mb-5",
+              )}
+            >
               <ChipTipo tipo={b.fuente?.tipo ?? (b.detalle ? "audio" : "texto")} />
-              <span className="min-w-0 truncate text-[14px] leading-5 font-semibold text-tinta-2">{b.texto}</span>
-              {b.detalle && <span className="shrink-0 text-meta text-gris">· {b.detalle}</span>}
+              <span className="order-last min-w-0 basis-full text-[14px] leading-5 font-semibold [overflow-wrap:anywhere] text-tinta-2 sm:order-none sm:basis-auto sm:truncate">
+                {b.texto}
+              </span>
+              {b.detalle && (
+                <span className="shrink-0 text-meta text-gris">
+                  <span className="max-sm:hidden">· </span>
+                  {b.detalle}
+                </span>
+              )}
               <span aria-hidden className="h-px min-w-6 flex-1 bg-[rgb(30_26_22/0.12)]" />
             </div>
           );

@@ -7,7 +7,7 @@ import type {
 } from "react";
 
 /* Piezas de interfaz compartidas. Sin "use client" y sin hooks: las importa el servidor.
-   API congelada (SPEC §5.1): solo se agrega, nunca se quita ni se renombra. */
+   API congelada: solo se agrega, nunca se quita ni se renombra. */
 
 /** Estilo en línea que acepta variables CSS (`--tono`, `--retraso`, `--sobre`…). */
 type ConVariables = CSSProperties & Record<`--${string}`, string | number | undefined>;
@@ -202,7 +202,8 @@ export function Cifra({
             </span>
             <span className="sr-only">
               de {antes} a {valor}
-              {unidad ? ` ${unidad}` : ""}
+              {/* «/20» se lee mal en voz alta: «de 14 a 20 sobre 20» */}
+              {unidad ? ` ${unidad.trim().replace(/^\//, "sobre ")}` : ""}
             </span>
           </>
         ) : (

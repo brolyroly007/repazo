@@ -14,15 +14,20 @@ import {
   idPestana,
   numeroEs,
 } from "@/components/ui";
+import type { AgenteId } from "@/lib/tipos";
 import { SemanaMini } from "./SemanaMini";
 import { PRUEBA, TEMAS_FLOJOS } from "./datos";
 
 /*
- * Galería del simulacro (§7.7): 4 vistas del ciclo que se eligen SOLO con las pestañas.
+ * Galería del simulacro: 4 vistas del ciclo que se eligen SOLO con las pestañas.
  * Sin avance automático y sin scroll-snap. Hay un tabpanel por pestaña (solo el activo tiene
  * contenido): al cambiar de pestaña, el escenario se monta de nuevo y su evento se repite una
  * vez. Con movimiento reducido, globals.css lo deja quieto.
  * Las tarjetas son HTML real del producto, dibujadas en em: escalan con el escenario.
+ * Cada vista lleva arriba, alineado a la izquierda, el retrato del agente que la hace con su
+ * título y una línea (es lo que se lee: el escenario es decorativo).
+ * Bajo 640 las 4 pestañas van en UNA fila compacta (px-3): suman ~300 px y caben en 334. Igual
+ * entre 1024 y 1279, donde la galería va en media columna (~400 px por dentro).
  */
 
 type ConVariables = CSSProperties & Record<`--${string}`, string | number | undefined>;
@@ -35,17 +40,20 @@ const OPCIONES: { id: Vista; texto: string }[] = [
   { id: "plan", texto: "Plan" },
 ];
 
-const PIES: Record<Vista, { titulo: string; texto: string }> = {
+const PIES: Record<Vista, { agente: AgenteId; titulo: string; texto: string }> = {
   simulacro: {
+    agente: "examinador",
     titulo: "Con reloj, como en el examen",
     texto: "Preguntas de opción múltiple y de desarrollo, con tiempo.",
   },
-  nota: { titulo: "Tu nota, tema por tema", texto: "Sabes qué dominas y qué no, sin adivinar." },
+  nota: { agente: "corrector", titulo: "Tu nota, tema por tema", texto: "Sabes qué dominas y qué no, sin adivinar." },
   diagnostico: {
+    agente: "orquestador",
     titulo: "Cada decisión, con su porqué",
     texto: "El Orquestador te explica qué repasar y por qué.",
   },
   plan: {
+    agente: "planificador",
     titulo: "Solo lo flojo, antes del examen",
     texto: `${PRUEBA.confirmado.sesiones.length} sesiones de ${PRUEBA.confirmado.minutosSesion} minutos y una reevaluación.`,
   },
@@ -238,7 +246,7 @@ export function GaleriaPasos() {
 
   return (
     <div>
-      <div className="flex justify-center">
+      <div className="flex justify-center sm:justify-start">
         <Pestanas
           etiqueta="Vistas del ciclo"
           idBase={idBase}
@@ -246,7 +254,7 @@ export function GaleriaPasos() {
           valor={vista}
           onCambio={(id) => setVista(id as Vista)}
           claro
-          className="shadow-[0_1px_2px_rgb(74_46_20/0.06)] max-sm:grid-flow-row max-sm:grid-cols-2 max-sm:rounded-[24px]"
+          className="shadow-[0_1px_2px_rgb(74_46_20/0.06)] max-sm:auto-cols-auto max-sm:[&>button]:px-3 lg:max-xl:auto-cols-auto lg:max-xl:[&>button]:px-3"
         />
       </div>
 
@@ -269,16 +277,23 @@ export function GaleriaPasos() {
           >
             {activa && (
               <>
+                {/* Quién hace esta parte y qué ves: es lo que se lee de la vista. */}
+                <div className="flex animate-aparecer items-center gap-3 px-1">
+                  <RetratoAgente id={pie.agente} tamano={40} />
+                  <div className="min-w-0">
+                    <p className="titulo text-[18px] leading-6 text-tinta sm:text-[20px] sm:leading-7">{pie.titulo}</p>
+                    <p className="text-[14px] leading-5 text-tinta-2 sm:text-[15px] sm:leading-6">{pie.texto}</p>
+                  </div>
+                </div>
                 {/* El escenario es el contenedor; el tamaño de letra (cqw) va en su hijo. Es un
-                    recorte del producto (decorativo): lo que se lee es el pie de abajo. */}
-                <div aria-hidden className="@container grid aspect-[6/7] sm:aspect-[624/380]">
+                    recorte del producto (decorativo). Su alto es el de la vista más alta (bajo 640,
+                    el diagnóstico mide 333 px; desde 640, el simulacro llega a 0,5 del ancho; entre 1024 y 1279, en
+                    media columna, la letra queda en 13 px y la vista más alta pide 344 px), así
+                    no queda pizarra vacía arriba y abajo ni cambia el alto al pasar de pestaña. */}
+                <div aria-hidden className="@container mt-3 grid min-h-[352px] sm:mt-4 sm:aspect-[624/350] sm:min-h-auto lg:max-xl:min-h-[344px]">
                   <div className="grid place-items-center" style={{ fontSize: "clamp(13px, 2.5cqw, 16px)" }}>
                     <Escena />
                   </div>
-                </div>
-                <div className="mt-4 animate-aparecer px-2 text-center sm:mt-5">
-                  <p className="titulo text-[20px] leading-7 text-tinta">{pie.titulo}</p>
-                  <p className="mt-1 text-[15px] leading-6 text-gris">{pie.texto}</p>
                 </div>
               </>
             )}

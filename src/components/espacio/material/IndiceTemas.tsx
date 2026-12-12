@@ -4,7 +4,7 @@ import type { Analisis } from "@/lib/esquemas";
 import { RetratoAgente } from "../../RetratoAgente";
 import { cx } from "../../ui";
 
-/* Los temas que encontró el Orquestador, como índice numerado, y su nota para el estudiante (§9.2). */
+/* Los temas que encontró el Orquestador, como índice numerado, y su nota para el estudiante. */
 
 const IMPORTANCIA = {
   alta: { color: "var(--color-coral)", texto: "Importancia alta" },
@@ -14,13 +14,18 @@ const IMPORTANCIA = {
 
 export function IndiceTemas({ temas, className }: { temas: Analisis["temas"]; className?: string }) {
   const niveles = (["alta", "media", "baja"] as const).filter((n) => temas.some((t) => t.importancia === n));
-  // Desde 768 van en 2 columnas que se leen de arriba abajo, con las filas alineadas entre sí
-  // (una rejilla, no `columns`: así un nombre de dos líneas empuja también a su vecino).
+  // Con el bloque de 34rem (544 px) o más van en 2 columnas que se leen de arriba abajo, con las
+  // filas alineadas entre sí (una rejilla, no `columns`: así un nombre de dos líneas empuja también
+  // a su vecino). Se mide el bloque, no la pantalla: de 1024 a 1279 los retratos le quitan ancho y
+  // en 2 columnas los nombres largos se partían en 3 líneas.
+  // Un contenedor no aporta su contenido al ancho de la columna de la cabecera: desde 640, con
+  // `w-screen max-w-full` la pide entera (se encoge al espacio que hay) y no queda angosto si la
+  // bajada es corta. Bajo 640 no hace falta y ese ancho fijo desbordaría la pantalla.
   const filas = Math.ceil(temas.length / 2);
   return (
-    <div className={className}>
+    <div className={cx("@container sm:w-screen sm:max-w-full", className)}>
       <ol
-        className="md:grid md:grid-flow-col md:grid-cols-2 md:gap-x-10"
+        className="@[34rem]:grid @[34rem]:grid-flow-col @[34rem]:grid-cols-2 @[34rem]:gap-x-10"
         style={{ gridTemplateRows: `repeat(${filas}, auto)` }}
       >
         {temas.map((t, i) => {

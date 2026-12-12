@@ -1,6 +1,6 @@
 import { Logo } from "@/components/marca";
 
-/** Pie de la portada: sin fondo ni línea (SPEC §7.12). */
+/** Pie de la portada: sin fondo ni línea. */
 export function Pie() {
   return (
     <footer className="px-5 sm:px-8">

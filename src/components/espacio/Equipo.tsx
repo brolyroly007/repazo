@@ -12,7 +12,7 @@ import { RetratoAgente } from "../RetratoAgente";
 import { AnilloAvance, Marco, Pestanas, Rotulo, Tarjeta, cx, estiloBoton, idPanel, idPestana, numeroEs, plural } from "../ui";
 
 /*
- * Tu equipo (SPEC §8.4): quién trabaja ahora, qué te toca a ti y lo que decidió cada agente
+ * Tu equipo: quién trabaja ahora, qué te toca a ti y lo que decidió cada agente
  * con su porqué. Desde 1024 vive fijo en la columna derecha; debajo, se abre desde la tira.
  */
 
@@ -65,7 +65,9 @@ export function Equipo({
   const movimientos = [...clase.actividad].reverse();
   const decisiones = movimientos.filter((a) => a.tipo === "decision");
   const pasoConError = PASOS.find((p) => clase.pasos[p] === "error");
-  const cicloCompleto = clase.pasos.reevaluacion === "listo" && !!clase.ajuste;
+  // Solo «Listo para el examen» cierra el ciclo. Con «Un refuerzo más» o «Repasar de nuevo»
+  // manda lo que te toca (Espacio arma ese aviso si resumenClase no trae uno).
+  const cicloCompleto = clase.pasos.reevaluacion === "listo" && clase.ajuste?.siguiente_paso === "listo_para_examen";
   const reevaluacion = [...clase.intentos].reverse().find((i) => i.tipo === "reevaluacion" && i.correccion);
   const simulacro = [...clase.intentos].reverse().find((i) => i.tipo === "simulacro" && i.correccion);
 
@@ -82,7 +84,7 @@ export function Equipo({
     trabajando: `${numeroEs(activos.length)} trabajando`,
     ciclo: "Ciclo completo",
     error: "Hubo un problema",
-    teToca: "Te toca a ti",
+    teToca: "Tu turno",
     espera: "En espera",
   }[estado];
 
@@ -90,10 +92,15 @@ export function Equipo({
   const listaDecisiones = todasDecisiones ? decisiones : decisiones.slice(0, VISIBLES_DECISIONES);
   const listaTodo = todoCompleto ? movimientos : movimientos.slice(0, VISIBLES_TODO);
 
+  // Desde 1024, en la columna derecha, fijo a 8 px del riel (que mide 68 px desde 1024). El
+  // <aside> mide la fila más 5rem (se mete en el pb-24 de <main>), así el equipo nunca queda
+  // debajo del riel al llegar al final de la página.
+  // Mide lo que la fila (h-[calc(100%-5rem)]) hasta el tope de la ventana, y nunca menos que lo
+  // suyo (min-h-min). La lista va con basis-0: no estira la fila cuando el panel es corto.
   return (
     <Marco
       tono="var(--color-petroleo-suave)"
-      className="flex flex-col p-5 lg:sticky lg:top-[156px] lg:max-h-[calc(100dvh-172px)] xl:top-[140px] xl:max-h-[calc(100dvh-156px)]"
+      className="flex flex-col p-5 lg:sticky lg:top-[140px] lg:h-[calc(100%-5rem)] lg:max-h-[calc(100dvh-156px)] lg:min-h-min"
     >
       {/* 1 · Cabecera */}
       <div className="flex shrink-0 items-center justify-between gap-3">
@@ -196,7 +203,7 @@ export function Equipo({
             role="tabpanel"
             id={idPanel(idBase, valor)}
             aria-labelledby={idPestana(idBase, valor)}
-            className="barra-fina -mx-2 mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-2 pt-1 lg:pb-6 lg:[mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)]"
+            className="barra-fina -mx-2 mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-2 pt-1 lg:min-h-30 lg:basis-0 lg:pb-6 lg:[mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)]"
           >
             {valor === "decisiones" ? (
               decisiones.length === 0 ? (
@@ -332,12 +339,12 @@ function Ahora({ id, clase }: { id: AgenteId; clase: Clase }) {
         <AnilloAvance
           valor={frac.hecho / frac.total}
           etiqueta={`${frac.hecho} de ${frac.total}`}
-          tamano={36}
+          tamano={44}
           grosor={4}
           color={a.color}
           fondo="var(--color-papel-2)"
         >
-          <span className="cifra text-[10px] text-tinta">
+          <span className="cifra text-[13px] tracking-[-0.02em] text-tinta">
             {frac.hecho}/{frac.total}
           </span>
         </AnilloAvance>

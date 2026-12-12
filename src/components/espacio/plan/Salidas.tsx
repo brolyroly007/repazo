@@ -7,7 +7,7 @@ import { conectarGoogle, googleDisponible, tokenGoogle } from "@/lib/cliente/goo
 import type { Agenda, Clase } from "@/lib/tipos";
 import { Aviso, cx } from "../../ui";
 
-/* Cómo sacar el plan de Repazo (SPEC §9.5): archivo .ics, «Llevar a Deska» (portapapeles) y,
+/* Cómo sacar el plan de Repazo: archivo .ics, «Llevar a Deska» (portapapeles) y,
    solo si está configurado, Google Calendar. Ninguna de estas se pulsa en las pruebas. */
 
 const sinSuscripcion = () => () => {};

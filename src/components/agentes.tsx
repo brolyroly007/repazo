@@ -20,7 +20,7 @@ export interface InfoAgente {
   oscuro: string;
   /** "/agentes/<id>.webp" (768×768, fondo del color del agente). */
   retrato: string;
-  /** Color de texto que va sobre `color`: hoja o tinta (§4.4). */
+  /** Color de texto que va sobre `color`: hoja o tinta. */
   sobreColor: string;
   /** Fondo sólido que admite texto hoja (en el Redactor es mostaza con texto tinta). */
   fuerte: string;
@@ -47,7 +47,7 @@ export const AGENTES: Record<AgenteId, InfoAgente> = {
     id: "transcriptor",
     nombre: "Transcriptor",
     rol: "Escucha la clase",
-    hace: "Convierte la grabación en texto y marca el minuto de cada parte, para que puedas volver a escucharla.",
+    hace: "Convierte la grabación en texto y marca el minuto de cada parte.",
     herramienta: "Deepgram (voz a texto)",
     color: "#EF6F57",
     suave: "#FDE3DC",
@@ -112,7 +112,8 @@ export const AGENTES: Record<AgenteId, InfoAgente> = {
     id: "planificador",
     nombre: "Planificador",
     rol: "Agenda tu repaso",
-    hace: "Busca tus horas libres y agenda sesiones solo de lo que te falta, antes del examen.",
+    // Sin Google Calendar conectado no mira ninguna agenda: usa el horario que eligió quien estudia.
+    hace: "Agenda sesiones cortas solo de lo que te falta, en el horario que elegiste y antes del examen.",
     herramienta: "Google Calendar",
     color: "#E0699A",
     suave: "#FBE1EC",

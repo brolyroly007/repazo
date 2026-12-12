@@ -8,15 +8,15 @@ import { DocDibujado } from "./DocDibujado";
 import { PRUEBA, separarMinuto } from "./datos";
 
 /*
- * §7.6 · Split «Tu clase, convertida en apuntes» (#material).
- * Desde 1280: arte a la izquierda y texto a la derecha. Más angosto: texto arriba y arte abajo.
+ * Split «Tu clase, convertida en apuntes» (#material).
+ * Desde 1024: arte a la izquierda y texto a la derecha. Más angosto: texto arriba y arte abajo.
  * El arte es un recorte del producto: la hoja de la transcripción (con la frase clave pintada),
  * la tarjeta del resumen y una diapositiva, cortadas contra el borde del marco a propósito.
  */
 
 type ConVariables = CSSProperties & Record<`--${string}`, string | number | undefined>;
 
-/** Separación de sección (§4.6): 64 · 72 · 80 · 88 · 96 · 112, y márgenes de texto 20 · 32 · 40 · 48. */
+/** Separación de sección: 64 · 72 · 80 · 88 · 96 · 112, y márgenes de texto 20 · 32 · 40 · 48. */
 const SECCION = "px-5 pt-16 sm:px-8 sm:pt-[72px] md:pt-20 lg:px-10 lg:pt-[88px] xl:px-12 xl:pt-24 3xl:pt-28";
 
 /** La frase que el profesor dijo que entra en el parcial: se pinta con el marcador. */
@@ -94,10 +94,11 @@ function ArteMaterial() {
       className="@container relative aspect-[4/5] overflow-hidden sm:aspect-[680/600]"
     >
       <div className="absolute inset-0" style={{ fontSize: "clamp(13px, calc(2.1cqw + 1.5px), 17px)" }}>
-        {/* Hoja de la transcripción: se corta abajo. Desde 640 mide 54 % (no 60 %): así la
-            tarjeta del resumen solo pisa su margen y no tapa la frase pintada. */}
+        {/* Hoja de la transcripción: se corta abajo. Desde 640 mide 44 % (no 60 %) y termina justo
+            donde empieza la diapositiva (50 %): así la diapositiva y el resumen tapan su borde, no
+            medias palabras. */}
         <div
-          className="absolute top-[6%] left-[5%] h-full w-[84%] animate-revelar overflow-hidden rounded-tarjeta bg-hoja p-[1.4em] shadow-hoja sm:top-[8%] sm:left-[6%] sm:w-[54%]"
+          className="absolute top-[6%] left-[5%] h-full w-[84%] animate-revelar overflow-hidden rounded-tarjeta bg-hoja p-[1.4em] shadow-hoja sm:top-[8%] sm:left-[6%] sm:w-[44%]"
           style={retraso(0)}
         >
           <div className="flex items-center gap-[0.6em]">
@@ -136,9 +137,10 @@ function ArteMaterial() {
           </ol>
         </Tarjeta>
 
-        {/* Diapositiva: se corta a la derecha */}
+        {/* Diapositiva: se corta a la derecha (y abajo). Bajo 640 baja al 70 % y pasa por todo
+            el ancho de la hoja: tapa líneas enteras del final, no el comienzo de cada línea. */}
         <div
-          className="absolute top-[57%] left-[26%] z-[3] aspect-video w-[82%] animate-revelar rounded-[10px] bg-hoja shadow-libro sm:top-[60%] sm:left-1/2 sm:w-[56%]"
+          className="absolute top-[70%] left-[3%] z-[3] aspect-video w-[97%] animate-revelar rounded-[10px] bg-hoja shadow-libro sm:top-[60%] sm:left-1/2 sm:w-[56%]"
           style={{ ...retraso(240), rotate: "-1.5deg" }}
         >
           <span className="absolute inset-y-0 left-0 w-[6%] rounded-l-[10px] bg-coral" />
@@ -172,11 +174,11 @@ function ArteMaterial() {
 export function SplitMaterial() {
   return (
     <Aparecer as="section" id="material" aria-label="Tu clase, convertida en apuntes" className={SECCION}>
-      {/* Columnas en proporción 640 : 500 (680 : 528 en 1920) que llenan el contenedor: así los
-          bordes coinciden con los de la prueba real y las preguntas en 1280, 1440 y 1920. */}
-      <div className="mx-auto grid max-w-contenido gap-10 sm:gap-12 xl:grid-cols-[minmax(0,640fr)_minmax(0,500fr)] xl:items-center xl:gap-14 3xl:gap-[72px]">
-        <div className="mx-auto w-full max-w-[680px] xl:mx-0 xl:max-w-none">
-          <Rotulo color="var(--color-coral-oscuro)">Tu clase</Rotulo>
+      {/* Desde 1024, dos columnas iguales; desde 1280, en proporción 640 : 500. Llenan el contenedor:
+          así los bordes coinciden con los de «Tus clases», la prueba real y las preguntas. */}
+      <div className="mx-auto grid max-w-contenido gap-10 sm:gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-10 xl:grid-cols-[minmax(0,640fr)_minmax(0,500fr)] xl:gap-14 3xl:gap-[72px]">
+        <div className="mx-auto w-full max-w-[680px] lg:mx-0 lg:max-w-none">
+          <Rotulo color="var(--color-coral-oscuro)">Clase y material</Rotulo>
           <h2 className="titulo mt-3 text-seccion">
             Tu clase, convertida en <Subrayado color="#EF6F57">apuntes</Subrayado>
           </h2>
@@ -198,10 +200,10 @@ export function SplitMaterial() {
         </div>
 
         {/* Umbral normal de Aparecer (15 %), no `evento` (50 % dentro del 75 % superior): con
-            `evento` el arte podía quedarse invisible si se bajaba a saltos (la captura de §13.1
+            `evento` el arte podía quedarse invisible si se bajaba a saltos (una captura de página completa
             lo dejaba en blanco a 390). El marcador y el pop del Redactor igual esperan a que el
             arte entre en pantalla. */}
-        <Aparecer className="-mx-2 sm:mx-auto sm:w-full sm:max-w-[680px] xl:order-first xl:mx-0 xl:max-w-none">
+        <Aparecer className="-mx-2 sm:mx-auto sm:w-full sm:max-w-[680px] lg:order-first lg:mx-0 lg:max-w-none">
           <ArteMaterial />
         </Aparecer>
       </div>

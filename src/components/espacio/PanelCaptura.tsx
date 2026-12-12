@@ -12,7 +12,7 @@ import { resumenClase } from "../estadoClase";
 import { Barra, Boton, Cifra, FilaCifras, Icono, Rotulo, Tarjeta, cx, estiloBoton, plural } from "../ui";
 import { ChipTipo, HojaTranscripcion } from "./material/HojaTranscripcion";
 
-/* Paso 1 · Tu clase: el Transcriptor escucha la grabación y el Lector lee los archivos (SPEC §9.1). */
+/* Paso 1 · Tu clase: el Transcriptor escucha la grabación y el Lector lee los archivos. */
 
 const esGrabacion = (f: Fuente) => f.tipo === "audio" || f.tipo === "video";
 const agenteDe = (f: Fuente): AgenteId => (esGrabacion(f) ? "transcriptor" : "lector");
@@ -102,14 +102,16 @@ function FilaFuente({ f, compacta }: { f: Fuente; compacta?: boolean }) {
           <span
             className={cx(
               "min-w-0 text-[15px] leading-[22px] font-semibold text-tinta",
-              compacta ? "line-clamp-2 [overflow-wrap:anywhere]" : "truncate",
+              // En el celular, 2 líneas en vez de cortarlo en «Clase 10 - Oferta y de…».
+              compacta ? "line-clamp-2 [overflow-wrap:anywhere]" : "line-clamp-2 [overflow-wrap:anywhere] sm:block sm:truncate",
             )}
             title={f.nombre}
           >
             {f.nombre}
           </span>
         </div>
-        {esGrabacion(f) && <Onda nombre={f.nombre} />}
+        {/* En la columna angosta la onda solo alargaría la fila: ahí va el nombre entero. */}
+        {esGrabacion(f) && !compacta && <Onda nombre={f.nombre} />}
       </div>
       <div className={cx("col-start-2 min-w-0", !compacta && "sm:col-start-auto sm:max-w-[260px] sm:text-right")}>
         <p className={cx("text-[14px] leading-5", f.estado === "listo" || f.estado === "error" ? "font-semibold" : "font-medium")} style={{ color: estado.color }}>
@@ -167,7 +169,8 @@ export function PanelCaptura({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =>
         tono="var(--color-coral-suave)"
         rotulo="Paso 1 · Tu clase"
         titulo="No pudimos leer tu clase"
-        bajada={clase.errores.captura ?? "Algo falló al pasar tus archivos a texto."}
+        // role="alert": el lector de pantalla anuncia que falló (como el Aviso de error de los demás pasos).
+        bajada={<p role="alert">{clase.errores.captura ?? "Algo falló al pasar tus archivos a texto."}</p>}
         acciones={
           <>
             {!faltanArchivos && (
@@ -197,7 +200,10 @@ export function PanelCaptura({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =>
 
   /* ---------- Listo: la hoja con el texto ---------- */
   if (estado === "listo") {
-    const leidos = clase.fuentes.filter((f) => f.tipo !== "texto").length;
+    // Solo cuenta lo que de verdad pasó a texto: un PDF con error no es un «archivo leído».
+    const archivos = clase.fuentes.filter((f) => f.tipo !== "texto");
+    const leidos = archivos.filter((f) => f.estado === "listo").length;
+    const sinLeer = archivos.filter((f) => f.estado === "error").length;
     return (
       <CabeceraPaso
         agentes={["transcriptor", "lector"]}
@@ -212,7 +218,7 @@ export function PanelCaptura({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =>
         }
         bajada={
           hayGrabacion
-            ? "Con este texto trabaja tu equipo. Cada parte lleva el minuto de la grabación, para que puedas volver a escucharla."
+            ? "Con este texto trabaja tu equipo. Cada parte lleva el minuto de la grabación: si guardaste el archivo, te sirve para ubicar ese momento y volver a oírlo."
             : "Con este texto trabaja tu equipo para armar tu material."
         }
         cifras={
@@ -220,7 +226,21 @@ export function PanelCaptura({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =>
           <FilaCifras className="max-sm:grid-cols-3">
             {r.palabras !== undefined && <Cifra valor={miles(r.palabras)} etiqueta="palabras" />}
             {r.minutosAudio !== undefined && <Cifra valor={r.minutosAudio} unidad="min" etiqueta="de grabación" />}
-            {leidos > 0 && <Cifra valor={leidos} etiqueta={leidos === 1 ? "archivo leído" : "archivos leídos"} />}
+            {(leidos > 0 || sinLeer > 0) && (
+              <Cifra
+                valor={leidos}
+                // Con alguno que falló: «1 de 2 archivos leídos · 1 no se pudo leer».
+                unidad={sinLeer > 0 ? `de ${leidos + sinLeer}` : undefined}
+                etiqueta={(sinLeer > 0 ? leidos + sinLeer : leidos) === 1 ? "archivo leído" : "archivos leídos"}
+                nota={
+                  sinLeer > 0 && (
+                    <span className="font-semibold text-coral-oscuro">
+                      {sinLeer === 1 ? "1 no se pudo leer" : `${sinLeer} no se pudieron leer`}
+                    </span>
+                  )
+                }
+              />
+            )}
           </FilaCifras>
         }
       >
@@ -228,7 +248,7 @@ export function PanelCaptura({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =>
             lado van tus archivos y el paso que sigue, fijos mientras se lee. Se mide el panel
             (consulta de contenedor), no la pantalla. */}
         <div className="@container">
-          <div className="grid grid-cols-1 items-start gap-6 @[52rem]:grid-cols-[minmax(0,736px)_minmax(220px,1fr)]">
+          <div className="grid grid-cols-1 items-start gap-6 @[52rem]:grid-cols-[minmax(0,680px)_minmax(260px,1fr)]">
             <HojaTranscripcion clase={clase} />
             <aside
               aria-label="Tus archivos"
@@ -240,6 +260,13 @@ export function PanelCaptura({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =>
               </Boton>
             </aside>
           </div>
+          {/* Con el panel angosto no hay columna al lado: si un archivo no se pudo leer, su
+              fila con el motivo va aquí, antes de seguir (si no, quedaría escondido). */}
+          {sinLeer > 0 && (
+            <div className="mt-5 max-w-lectura @[52rem]:hidden">
+              <TarjetaFuentes clase={clase} />
+            </div>
+          )}
           <div className="mt-5 flex max-w-lectura justify-end @[52rem]:hidden">
             <Boton tamano="lg" onClick={() => onIr("material")}>
               Ver mi material <Icono nombre="flecha" />

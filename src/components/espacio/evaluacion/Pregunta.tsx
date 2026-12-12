@@ -5,7 +5,7 @@ import type { Pregunta as TipoPregunta } from "@/lib/esquemas";
 import type { RespuestaPregunta } from "@/lib/tipos";
 import { Chip, Rotulo, Tarjeta, cx, plural } from "../../ui";
 
-/* Una pregunta mientras se rinde el examen (SPEC §9.3): tarjeta blanca sobre la superficie pizarra. */
+/* Una pregunta mientras se rinde el examen: tarjeta blanca sobre la superficie pizarra. */
 
 export const LETRAS = ["A", "B", "C", "D", "E", "F"];
 

@@ -3,7 +3,7 @@ import { cx } from "@/components/ui";
 import { PRUEBA } from "./datos";
 
 /*
- * Semana del plan en miniatura (pestaña «Plan» de la galería del simulacro, §7.7).
+ * Semana del plan en miniatura (pestaña «Plan» de la galería del simulacro).
  * Del primer día de repaso al día del examen: las 3 sesiones en rosa, la reevaluación en
  * pizarra y el examen en tinta; los días libres quedan con un hueco punteado.
  * Es un recorte del producto: el examen y los títulos de las sesiones son POR CONFIRMAR.

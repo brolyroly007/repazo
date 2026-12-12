@@ -5,7 +5,9 @@ import { Marco, Rotulo, cx, numeroEs } from "@/components/ui";
 import { PRUEBA } from "./datos";
 
 /*
- * §7.9 · La prueba real (#prueba). Solo cifras CONFIRMADAS (§3), todas de datos.ts.
+ * La prueba completa (#prueba). Solo cifras CONFIRMADAS, todas de datos.ts.
+ * Se cuenta como fue: la clase de ejemplo de Repazo (texto, sin grabación), 2 temas fallados a
+ * propósito, un plan de 3 sesiones agendadas y la reevaluación rendida antes de su fecha.
  * Rejilla: desde 1024, 3 columnas (1 · 1,6 · 1) con el bloque salvia al centro en 2 filas;
  * desde 640 (768 en la spec), el bloque arriba a todo el ancho y debajo 2×2; bajo 640, una columna.
  * Evento: las cifras hacen pop escalonadas 90 ms y la línea de hitos se dibuja cuando la rejilla
@@ -28,22 +30,19 @@ function enLista(items: readonly string[]): string {
   return `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
 }
 
-const mayuscula = (s: string) => s.charAt(0).toLocaleUpperCase("es") + s.slice(1);
-
 function BloqueCentral({ className }: { className?: string }) {
-  const { notaSimulacro, notaReevaluacion, sesiones, reevaluacion } = PRUEBA.confirmado;
-  const dias = enLista(sesiones.map((s) => s.dia));
+  const { notaSimulacro, notaReevaluacion, sesiones, temasFlojos } = PRUEBA.confirmado;
   const hitos = [
     { rotulo: "Simulacro", valor: `${numeroEs(notaSimulacro)}/20` },
-    { rotulo: `${sesiones.length} sesiones`, valor: dias },
-    { rotulo: "Reevaluación", valor: reevaluacion.dia },
-    { rotulo: null, valor: `${numeroEs(notaReevaluacion)}/20` },
+    { rotulo: "Diagnóstico", valor: `los ${numeroEs(temasFlojos)} temas fallados` },
+    { rotulo: "Plan", valor: `${sesiones.length} sesiones agendadas` },
+    { rotulo: "Reevaluación adelantada", valor: `${numeroEs(notaReevaluacion)}/20` },
   ];
   return (
     <div
       className={cx(
         "sobre-oscuro relative isolate overflow-hidden rounded-marco bg-salvia-fuerte p-7 text-hoja shadow-flotante sm:p-8 xl:p-10",
-        "flex flex-col gap-9 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-end md:gap-10 lg:flex lg:items-stretch lg:justify-between lg:gap-8",
+        "flex flex-col gap-9 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-end sm:gap-8 md:gap-10 lg:flex lg:items-stretch lg:justify-between lg:gap-8",
         className,
       )}
       style={{
@@ -59,19 +58,18 @@ function BloqueCentral({ className }: { className?: string }) {
           </span>
           <span className="text-[20px] font-semibold text-salvia-suave sm:text-[22px]">de 20</span>
         </p>
-        <p className="mt-3 max-w-[24ch] text-[15px] leading-[22px] text-salvia-suave">
-          {PRUEBA.confirmado.estadoFinal}, después de repasar solo los {numeroEs(PRUEBA.confirmado.temasFlojos)}{" "}
-          temas flojos.
+        <p className="mt-3 max-w-[26ch] text-[15px] leading-[22px] text-balance text-salvia-suave">
+          Los {numeroEs(temasFlojos)} temas que fallamos pasaron de 0{NBSP}% a 100{NBSP}% con preguntas nuevas.
         </p>
       </div>
 
       {/* Sello en la esquina */}
       <Sello
-        texto="Listo para el examen · Repazo · "
+        texto="Todo listo para el examen · "
         color="var(--color-hoja)"
         tamano={104}
         retraso={900}
-        className="absolute top-5 right-5 sm:top-6 sm:right-6 md:right-[calc(50%+20px)] lg:right-6 xl:top-8 xl:right-8"
+        className="absolute top-5 right-5 sm:top-6 sm:right-[calc(50%+16px)] sm:max-md:size-[84px] md:right-[calc(50%+20px)] lg:right-6 xl:top-8 xl:right-8"
       />
 
       {/* Línea de 4 hitos, con su rótulo a la vista (en el bloque alto de 1024+ ordena la mitad de abajo) */}
@@ -152,9 +150,16 @@ function Lateral({
       diagonal
       tono={tono}
       className={cx(
-        "flex min-h-[176px] flex-col p-7 shadow-[inset_0_1px_0_rgb(255_255_255/0.55)] sm:min-h-[200px] lg:min-h-[220px] lg:p-6 xl:p-7",
+        "flex min-h-[176px] flex-col p-7 sm:min-h-[200px] lg:min-h-[220px] lg:p-6 xl:p-7",
+        // Sombra cálida (como el bloque salvia, más suave) y el degradado termina en el tono, no en
+        // el papel: así el borde de abajo a la derecha se lee y la tarjeta no se ve lavada.
+        "shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_2px_rgb(74_46_20/0.06),0_10px_24px_-12px_rgb(74_46_20/0.22)]",
         className,
       )}
+      style={{
+        backgroundImage:
+          "linear-gradient(150deg, var(--tono) 6%, color-mix(in oklab, var(--tono) 62%, var(--color-papel)) 52%, color-mix(in oklab, var(--tono) 40%, var(--color-papel)) 100%)",
+      }}
     >
       <Rotulo color={oscuro}>{rotulo}</Rotulo>
       <div className="mt-auto pt-6">
@@ -171,7 +176,9 @@ function Lateral({
         {/* Alto reservado: 3 líneas donde las columnas son angostas (640–767 y 1024–1439) y 2 en el
             resto desde 768. Así las cifras de una fila quedan a la misma altura aunque un texto sea
             más largo que el otro. */}
-        <p className="mt-3 text-[16px] leading-6 text-tinta-2 sm:min-h-[72px] md:min-h-12 lg:min-h-[72px] min-[1440px]:min-h-12">{texto}</p>
+        <p className="mt-3 text-[16px] leading-6 text-balance text-tinta-2 sm:min-h-[72px] md:min-h-12 lg:min-h-[72px] min-[1440px]:min-h-12">
+          {texto}
+        </p>
       </div>
     </Marco>
   );
@@ -179,17 +186,19 @@ function Lateral({
 
 export function PruebaReal() {
   const { notaSimulacro, temasFlojos, sesiones, minutosSesion, hora, costo } = PRUEBA.confirmado;
-  const dias = enLista(sesiones.map((s) => s.dia));
+  // «sáb 12» nunca se parte entre dos líneas.
+  const dias = enLista(sesiones.map((s) => s.dia.replace(" ", NBSP)));
   return (
-    <Aparecer as="section" id="prueba" aria-label="La prueba real" className={SECCION}>
+    <Aparecer as="section" id="prueba" aria-label="La prueba completa" className={SECCION}>
       <div className="mx-auto max-w-contenido">
         <header className="mx-auto max-w-[760px] text-center">
-          <Rotulo color="var(--color-salvia-oscuro)">Prueba real</Rotulo>
+          <Rotulo color="var(--color-salvia-oscuro)">Prueba completa</Rotulo>
           <h2 className="titulo mt-3 text-seccion">
-            La probamos con una clase <Subrayado color="#4FA67A">real</Subrayado>
+            La probamos de <Subrayado color="#4FA67A">principio a fin</Subrayado>
           </h2>
-          <p className="mx-auto mt-5 max-w-[620px] text-bajada text-tinta-2">
-            Una clase de {PRUEBA.confirmado.curso}, de la grabación a la reevaluación. Estos son sus números.
+          <p className="mx-auto mt-5 max-w-[640px] text-bajada text-balance text-tinta-2">
+            Con la clase de ejemplo de {PRUEBA.confirmado.curso} que{"\u00a0"}trae{"\u00a0"}Repazo: del texto de la clase a la
+            reevaluación, con los siete{"\u00a0"}agentes trabajando de verdad. Estos son sus{"\u00a0"}números.
           </p>
         </header>
 
@@ -209,7 +218,7 @@ export function PruebaReal() {
           <Lateral
             rotulo="Temas flojos"
             cifra={numeroEs(temasFlojos)}
-            texto={`Los dos estaban en 0${NBSP}% y terminaron en 100${NBSP}%.`}
+            texto="Los fallamos a propósito y el diagnóstico encontró justo esos dos."
             tono="var(--color-coral-suave)"
             oscuro="var(--color-coral-oscuro)"
             retraso={180}
@@ -220,7 +229,7 @@ export function PruebaReal() {
             cifra={`${sesiones.length} × ${minutosSesion}`}
             unidad="min"
             leida={`${sesiones.length} sesiones de ${minutosSesion} minutos`}
-            texto={`${mayuscula(dias)}, a las ${hora.replaceAll(" ", NBSP)}.`.replace(/\.\.$/, ".")}
+            texto={`Agendadas para el ${dias}, a${NBSP}las ${hora.replaceAll(" ", NBSP)}`.replace(/\.?$/, ".")}
             tono="var(--color-rosa-suave)"
             oscuro="var(--color-rosa-oscuro)"
             retraso={270}

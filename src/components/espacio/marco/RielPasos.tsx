@@ -9,10 +9,13 @@ import { RetratoAgente } from "../../RetratoAgente";
 import { Tarjeta, cx } from "../../ui";
 
 /*
- * Riel de pasos (SPEC §8.3): la tarjeta que flota sobre el borde de la cabecera de la clase.
+ * Riel de pasos: la tarjeta que flota sobre el borde de la cabecera de la clase.
  * Seis <button> en el orden de PASOS (el script de capturas los usa) y, al final, la meta
  * «Examen · jue 17», que no es botón. Nunca hace scroll horizontal:
- * ≥1280 en fila con la meta · 640–1279 seis columnas · <640 rejilla de 3×2.
+ * ≥1280 en fila con la meta · 1024–1279 seis columnas con el retrato al lado (etiqueta 14 y
+ * dato 12) · 640–1023 seis columnas con el retrato arriba (etiqueta 13; dato 12 desde 768) ·
+ * <640 rejilla de 3×2 baja (retrato y etiqueta corta).
+ * Las esquinas van concéntricas: tarjeta 20/26 px con botones 14/20 px, y píldoras desde 1024.
  */
 
 const DIAS_CORTOS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
@@ -38,7 +41,8 @@ function etiquetaAccesible(i: number, paso: Paso, estado: EstadoPaso, dato: stri
   if (estado === "en_curso") return `${nombre}: trabajando${avance ? `, ${avance}` : ""}`;
   if (estado === "listo") {
     const extra = dato && dato !== "Listo" && dato !== "Lista" ? `, ${datoEnFrase(dato)}` : "";
-    return `${nombre}: listo${extra}`;
+    // «paso listo»: «Tu clase: listo» o «Reevaluación: listo» no concuerdan.
+    return `${nombre}: paso listo${extra}`;
   }
   return `${nombre}: ${dato === "Por rendir" ? "por rendir" : "por hacer"}`;
 }
@@ -63,7 +67,7 @@ export function RielPasos({
   return (
     <Tarjeta
       className={cx(
-        "relative z-20 mx-2 -mt-7 rounded-[20px] p-1.5 sm:mx-4 sm:rounded-full lg:sticky lg:top-16",
+        "relative z-20 mx-2 -mt-7 rounded-[20px] p-1.5 sm:mx-4 sm:rounded-[26px] lg:sticky lg:top-16 lg:rounded-full",
         className,
       )}
     >
@@ -89,7 +93,7 @@ export function RielPasos({
                   aria-label={etiquetaAccesible(i, p, estado, dato, avance)}
                   className={cx(
                     "group flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-[14px] px-1 text-center",
-                    "h-16 sm:h-[72px] sm:rounded-full xl:h-14 xl:flex-row xl:justify-start xl:gap-2.5 xl:px-3 xl:text-left",
+                    "h-12 sm:h-[72px] sm:rounded-[20px] lg:h-14 lg:flex-row lg:justify-start lg:gap-2.5 lg:rounded-full lg:px-3 lg:text-left",
                     "transition-[background-color,color] duration-200 ease-salida disabled:cursor-default",
                     activa ? "" : "text-tinta-2 hover:bg-papel-2 hover:text-tinta",
                   )}
@@ -106,10 +110,10 @@ export function RielPasos({
                     error={estado === "error"}
                     className="shrink-0"
                   />
-                  <span className="flex min-w-0 max-w-full flex-col items-center xl:items-start">
+                  <span className="flex min-w-0 max-w-full flex-col items-center lg:items-start">
                     <span
                       className={cx(
-                        "max-w-full truncate text-[12px] leading-[14px] xl:text-[15px] xl:leading-[18px]",
+                        "max-w-full truncate text-[12px] leading-[14px] sm:text-[13px] sm:leading-4 lg:text-[14px] lg:leading-[18px] xl:text-[15px]",
                         activa ? "font-semibold" : "font-medium",
                       )}
                     >
@@ -119,7 +123,7 @@ export function RielPasos({
                     <span
                       aria-hidden
                       className={cx(
-                        "hidden max-w-full truncate text-[11px] leading-[13px] md:block xl:mt-0.5 xl:text-[12px] xl:leading-[14px]",
+                        "hidden max-w-full truncate text-[12px] leading-[14px] md:block lg:mt-0.5",
                         resaltar ? "font-semibold" : activa ? "text-gris" : "text-gris-2",
                       )}
                       style={resaltar ? { color: a.oscuro } : undefined}

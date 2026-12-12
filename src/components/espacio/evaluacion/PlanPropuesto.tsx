@@ -1,13 +1,13 @@
 "use client";
 
-import { Fragment, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import type { Diagnostico } from "@/lib/esquemas";
 import { fechaLegible } from "@/lib/fechas";
 import { Aparecer } from "../../movimiento";
 import { Marco, Rotulo, cx, plural } from "../../ui";
 
 /*
- * «Tu plan propuesto» (SPEC §9.4) y la línea de hitos del cierre (§9.6).
+ * «Tu plan propuesto» y la línea de hitos del cierre.
  * Una línea de nodos: vertical en un panel angosto y horizontal desde @xl (576 px de panel).
  * El trazo entre nodos se dibuja UNA vez, tramo por tramo. La línea punteada es un trazo
  * sólido con una máscara de puntos: así se puede dibujar sin ids ni SVG.
@@ -24,6 +24,30 @@ export interface Nodo {
 
 /** Pausa entre un tramo y el siguiente. */
 const PASO_MS = 380;
+
+/**
+ * Título de un nodo. Cada tramo («Reevaluación · 6 preguntas») va entero y, si no cabe, se corta
+ * en el «·». El «·» va al INICIO del tramo siguiente, en una franja de 12 px (lo que ocupa
+ * « · ») que el renglón corre hacia la izquierda (-ml-3) y recorta (overflow-hidden): el
+ * tramo que empieza renglón esconde su punto y ninguno queda colgando al final de la línea.
+ */
+function TituloNodo({ titulo }: { titulo: string }) {
+  const partes = titulo.split(" · ");
+  const clase = "text-[15px] leading-[22px] font-semibold text-tinta";
+  if (partes.length === 1) return <p className={clase}>{titulo}</p>;
+  return (
+    <p className={cx("overflow-hidden", clase)}>
+      <span className="-ml-3 flex flex-wrap">
+        {partes.map((parte, j) => (
+          <span key={j} className="relative pl-3 whitespace-nowrap">
+            {j > 0 && <span className="absolute inset-y-0 left-0 w-3 text-center">{" · "}</span>}
+            {parte}
+          </span>
+        ))}
+      </span>
+    </p>
+  );
+}
 
 export function LineaNodos({
   nodos,
@@ -82,21 +106,7 @@ export function LineaNodos({
               className="absolute top-[5px] left-0 z-[1] size-3 animate-pop rounded-full shadow-[0_0_0_3px_rgb(255_253_249/0.75)] @xl:top-0"
               style={punto}
             />
-            {/* Cada tramo del título («Reevaluación · 6 preguntas») va entero: si no cabe, se corta en el «·». */}
-            <p className="text-[15px] leading-[22px] font-semibold text-tinta">
-              {nodo.titulo.split(" · ").map((parte, j, partes) => {
-                const sigue = j < partes.length - 1;
-                return (
-                  <Fragment key={j}>
-                    <span className={partes.length > 1 ? "whitespace-nowrap" : undefined}>
-                      {parte}
-                      {sigue && " ·"}
-                    </span>
-                    {sigue && " "}
-                  </Fragment>
-                );
-              })}
-            </p>
+            <TituloNodo titulo={nodo.titulo} />
             {nodo.detalle && <p className="mt-0.5 text-[14px] leading-5 text-gris">{nodo.detalle}</p>}
           </li>
         );

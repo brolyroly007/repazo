@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { cargarClase, useClase } from "@/lib/cliente/almacen";
 import { revisarInterrumpidos, ultimoIntento, useAgentesActivos } from "@/lib/cliente/conductor";
 import type { Clase, Paso } from "@/lib/tipos";
-import { ETIQUETA_PASO, resumenClase } from "../estadoClase";
+import { ETIQUETA_PASO, resumenClase, type ResumenClase } from "../estadoClase";
 import { IlusCuadernoVacio } from "../ilustraciones";
 import { useMovimientoReducido } from "../movimiento";
 import { Marco, cx, estiloBoton } from "../ui";
@@ -19,14 +19,53 @@ import { PanelMaterial } from "./PanelMaterial";
 import { PanelPlan } from "./PanelPlan";
 
 /*
- * Espacio de una clase (SPEC §8): cabecera teñida del paso que se ve, riel de pasos que flota
+ * Espacio de una clase: cabecera teñida del paso que se ve, riel de pasos que flota
  * sobre su borde, el panel del paso y el equipo (columna fija desde 1024; tira desplegable
  * debajo del riel en pantallas más chicas).
- * Contrato del modo examen (§8.6): `espacio` en <main>, `rejilla-espacio` en la rejilla y
+ * Contrato del modo examen: `espacio` en <main>, `rejilla-espacio` en la rejilla y
  * `oculto-en-examen` en el riel, la tira, la columna del equipo y las cifras de la cabecera.
  */
 
 const MAIN = "espacio mx-auto w-full max-w-espacio flex-1 px-3 pb-24 sm:px-6 xl:px-8";
+
+/*
+ * El panel del paso desde 1024. La fila mide al menos lo que queda de la primera pantalla
+ * (540 px como mínimo: lo que ocupa el equipo con dos agentes trabajando), así el equipo no la
+ * estira hasta el tope de la ventana. Si el panel es un solo marco (una espera, un paso
+ * pendiente), ese marco llena la fila y centra lo suyo: las dos columnas terminan juntas. Un
+ * panel más largo crece como siempre.
+ */
+const PANEL = [
+  "min-w-0 animate-aparecer scroll-mt-[72px] lg:scroll-mt-[140px]",
+  "lg:flex lg:min-h-[max(540px,calc(100dvh-420px))] lg:flex-col",
+  "lg:[&>.marco:only-child]:grow lg:[&>.marco:only-child]:content-center lg:[&>.marco.flex-col:only-child]:justify-center",
+  "lg:[&>:only-child:has(>.marco:only-child)]:flex lg:[&>:only-child:has(>.marco:only-child)]:grow lg:[&>:only-child:has(>.marco:only-child)]:flex-col",
+  "lg:[&>:only-child>.marco:only-child]:grow lg:[&>:only-child>.marco:only-child]:content-center lg:[&>:only-child>.marco.flex-col:only-child]:justify-center",
+].join(" ");
+
+/**
+ * Lo que te toca cuando la reevaluación pidió un refuerzo o repasar de nuevo y resumenClase no
+ * trae un aviso (por ejemplo, ya no quedan sesiones antes de otra reevaluación). Así «Tu equipo»
+ * y la tira dicen lo mismo que el cierre del ciclo, y nunca «Ya puedes rendir tu examen».
+ */
+function turnoTrasAjuste(c: Clase, r: ResumenClase): ResumenClase["teToca"] {
+  if (c.pasos.reevaluacion !== "listo") return undefined;
+  if (r.siguientePaso === "un_refuerzo_mas") {
+    return {
+      titulo: "Te toca: un refuerzo antes del examen",
+      detalle: "Repasa lo que sigue flojo. Cuando lo hagas, vuelve a medirte.",
+      paso: "repaso",
+    };
+  }
+  if (r.siguientePaso === "repasar_de_nuevo") {
+    return {
+      titulo: "Te toca: repasar de nuevo",
+      detalle: "Repasa lo que sigue flojo. Cuando lo hagas, vuelve a medirte.",
+      paso: "repaso",
+    };
+  }
+  return undefined;
+}
 
 function pasoSugerido(c: Clase): Paso {
   if (c.pasos.captura !== "listo") return "captura";
@@ -68,6 +107,7 @@ export function Espacio({ id }: { id: string }) {
   const reducido = useMovimientoReducido();
   const [estado, setEstado] = useState<"cargando" | "lista" | "no_existe">("cargando");
   const [elegida, setElegida] = useState<Paso | null>(null);
+  const raiz = useRef<HTMLElement | null>(null);
   const panel = useRef<HTMLElement | null>(null);
   const anterior = useRef<Paso | null>(null);
 
@@ -87,6 +127,24 @@ export function Espacio({ id }: { id: string }) {
     };
   }, [id]);
 
+  // Al entrar desde «Tus clases» (o al volver a mostrarse la ruta con <Activity>), el foco queda
+  // en <body> o en el enlace de la ruta que se ocultó, y el siguiente Tab parte de ahí: se va al
+  // final del documento. Si pasa eso, el foco va al título de la clase. Solo cuando hay otra
+  // ruta oculta en la página: al abrir la clase directamente, el Tab ya empieza arriba.
+  const hayClase = !!clase;
+  useEffect(() => {
+    if (estado === "cargando" || (estado === "lista" && !hayClase)) return;
+    const activo = document.activeElement;
+    const perdido =
+      !activo || activo === document.body || (activo instanceof HTMLElement && !activo.checkVisibility());
+    if (!perdido) return;
+    const otraRutaOculta = Array.from(document.querySelectorAll("main")).some(
+      (m) => m !== raiz.current && !m.checkVisibility(),
+    );
+    if (!otraRutaOculta) return;
+    raiz.current?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+  }, [estado, hayClase]);
+
   const mostrada: Paso | null = clase ? (elegida ?? pasoSugerido(clase)) : null;
 
   // Al cambiar de paso, el panel nuevo se trae a la vista si su inicio quedó arriba.
@@ -101,10 +159,12 @@ export function Espacio({ id }: { id: string }) {
 
   if (estado === "no_existe" && !clase) {
     return (
-      <main className={MAIN}>
+      <main ref={raiz} className={MAIN}>
         <Marco className="mx-auto mt-10 max-w-[560px] p-10 text-center">
           <IlusCuadernoVacio className="mx-auto h-auto w-[200px]" />
-          <h1 className="titulo mt-6 text-panel text-tinta">Esta clase no está en este navegador</h1>
+          <h1 tabIndex={-1} className="titulo mt-6 text-panel text-tinta outline-none!">
+            Esta clase no está en este navegador
+          </h1>
           <p className="mt-3 text-[16px] leading-[1.6] text-gris">
             Las clases se guardan en el navegador donde las creaste.
           </p>
@@ -119,7 +179,7 @@ export function Espacio({ id }: { id: string }) {
   if (!clase || !mostrada) return <EspacioCargando />;
 
   const resumen = resumenClase(clase);
-  const teToca = activos.length ? undefined : resumen.teToca;
+  const teToca = activos.length ? undefined : (resumen.teToca ?? turnoTrasAjuste(clase, resumen));
   // «Ir al simulacro» (equipo) cuando el simulacro ya está abierto no cambia de paso: igual
   // lleva al inicio del panel, para que el botón nunca quede sin efecto.
   const ir = (p: Paso) => {
@@ -128,7 +188,7 @@ export function Espacio({ id }: { id: string }) {
   };
 
   return (
-    <main className={MAIN}>
+    <main ref={raiz} className={MAIN}>
       <CabeceraClase clase={clase} resumen={resumen} mostrada={mostrada} activos={activos} />
       <RielPasos clase={clase} resumen={resumen} mostrada={mostrada} onIr={ir} className="oculto-en-examen" />
       <TiraEquipo
@@ -139,14 +199,9 @@ export function Espacio({ id }: { id: string }) {
         className="oculto-en-examen lg:hidden"
       />
 
-      <div className="rejilla-espacio mt-6 grid gap-8 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-10">
-        <section
-          key={mostrada}
-          ref={panel}
-          id="panel-paso"
-          aria-label={ETIQUETA_PASO[mostrada].largo}
-          className="min-w-0 animate-aparecer scroll-mt-[72px] lg:scroll-mt-[160px] xl:scroll-mt-[140px]"
-        >
+      {/* Sin id: con <Activity> quedarían varias copias ocultas con el mismo id. */}
+      <div className="rejilla-espacio mt-4 grid gap-8 sm:mt-6 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-10">
+        <section key={mostrada} ref={panel} aria-label={ETIQUETA_PASO[mostrada].largo} className={PANEL}>
           {mostrada === "captura" && <PanelCaptura clase={clase} onIr={ir} />}
           {mostrada === "material" && <PanelMaterial clase={clase} onIr={ir} />}
           {mostrada === "simulacro" && <PanelSimulacro clase={clase} onIr={ir} />}
@@ -154,7 +209,8 @@ export function Espacio({ id }: { id: string }) {
           {mostrada === "repaso" && <PanelPlan clase={clase} onIr={ir} />}
           {mostrada === "reevaluacion" && <PanelReevaluacion clase={clase} onIr={ir} />}
         </section>
-        <aside aria-label="Tu equipo" className="oculto-en-examen hidden lg:block">
+        {/* -mb-20: el aside se mete 5rem en el pb-24 de <main> (ver Equipo). */}
+        <aside aria-label="Tu equipo" className="oculto-en-examen hidden lg:-mb-20 lg:block">
           <Equipo clase={clase} teToca={teToca} onIr={ir} />
         </aside>
       </div>

@@ -14,7 +14,7 @@ import { Diapositivas } from "./material/Diapositivas";
 import { IndiceTemas, NotaOrquestador } from "./material/IndiceTemas";
 import { Resumen } from "./material/Resumen";
 
-/* Paso 2 · Tu material: lo que encontró el Orquestador y lo que escribe el Redactor (SPEC §9.2). */
+/* Paso 2 · Material: lo que encontró el Orquestador y lo que escribe el Redactor. */
 
 type Pestana = "resumen" | "apuntes" | "diapositivas";
 
@@ -25,10 +25,15 @@ const PESTANAS: { id: Pestana; texto: string; corto?: string }[] = [
 ];
 
 const TITULO_ESPERA: Record<Pestana, string> = {
-  resumen: "El Redactor está escribiendo tu resumen",
+  // El resumen y las diapositivas salen del mismo encargo: el avance que se ve es «Diapositiva 4 de 9».
+  resumen: "El Redactor está escribiendo tu resumen y tus diapositivas",
   apuntes: "El Redactor está ordenando tus apuntes por tema",
   diapositivas: "El Redactor está armando tus diapositivas",
 };
+
+/** El color del paso (el del Redactor, como la cabecera de la clase y el riel): el Orquestador va
+ *  primero en los retratos, pero el marco no cambia de color al pasar del riel al panel. */
+const TONO_PASO = "var(--color-mostaza-suave)";
 
 const QUE_FALTA: Record<Pestana, string> = {
   resumen: "tu resumen",
@@ -64,9 +69,9 @@ export function PanelMaterial({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =
         <CabeceraPaso
           agentes={["orquestador", "redactor"]}
           tono="var(--color-coral-suave)"
-          rotulo="Paso 2 · Tu material"
+          rotulo="Paso 2 · Material"
           titulo="No se pudo preparar tu material"
-          bajada="Tu clase ya está en texto. Lo que falló fue el reparto del trabajo: puedes pedirlo de nuevo."
+          bajada="Tu clase ya está en texto. Lo que falló fue buscar sus temas para armar tu material: puedes pedirlo de nuevo."
         >
           <Tarjeta className="space-y-4 p-5 sm:p-6">
             <Aviso tipo="error">{clase.errores.material ?? "No se pudo preparar tu material."}</Aviso>
@@ -97,7 +102,8 @@ export function PanelMaterial({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =
     return (
       <CabeceraPaso
         agentes={["orquestador", "redactor"]}
-        rotulo="Paso 2 · Tu material"
+        tono={TONO_PASO}
+        rotulo="Paso 2 · Material"
         titulo={
           <>
             Preparando tu{" "}
@@ -182,7 +188,8 @@ export function PanelMaterial({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =
   return (
     <CabeceraPaso
       agentes={["orquestador", "redactor"]}
-      rotulo="Paso 2 · Tu material"
+      tono={TONO_PASO}
+      rotulo="Paso 2 · Material"
       titulo={
         <>
           El Orquestador encontró{" "}
@@ -244,6 +251,16 @@ export function PanelMaterial({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =
           <div key={p.id} role="tabpanel" id={idPanel(idBase, p.id)} aria-labelledby={idPestana(idBase, p.id)} hidden />
         ))}
       </Marco>
+
+      {/* Con el simulacro ya rendido no queda aviso arriba: el material cierra, como los demás
+          pasos, con el botón al paso que sigue (abajo a la derecha). */}
+      {sim && (
+        <div className="flex justify-end">
+          <Boton tamano="lg" onClick={() => onIr("simulacro")}>
+            Ver mi simulacro <Icono nombre="flecha" />
+          </Boton>
+        </div>
+      )}
     </CabeceraPaso>
   );
 }

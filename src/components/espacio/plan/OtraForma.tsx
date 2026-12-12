@@ -4,7 +4,7 @@ import { useId } from "react";
 import type { Repaso } from "@/lib/esquemas";
 import { Icono, Rotulo } from "../../ui";
 
-/* «Explicado de otra forma» (SPEC §9.5): por tema flojo, una hoja de lectura en Literata con
+/* «Explicado de otra forma»: por tema flojo, una hoja de lectura en Literata con
    la nota «Piénsalo así» (el único giro dentro de la app) y los ejemplos que se abren. */
 
 type TemaRepaso = Repaso["temas"][number];

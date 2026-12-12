@@ -1,7 +1,7 @@
 import { cx } from "@/components/ui";
 
 /*
- * Hoja dibujada de 28×36 (SPEC §7.6): papel con sombra suave, franja superior de color
+ * Hoja dibujada de 28×36: papel con sombra suave, franja superior de color
  * y tres líneas de texto. Acompaña cada entregable del split del material.
  * Sin "use client" y sin ids: es solo CSS.
  */

@@ -15,7 +15,7 @@ import { zona } from "@/lib/cliente/conductor";
 import { hoyEn } from "@/lib/fechas";
 import { cx, numeroEs } from "./ui";
 
-/* Movimiento de UNA sola vez (SPEC §5.3 y §10): nada se repite en bucle.
+/* Movimiento de UNA sola vez: nada se repite en bucle.
    Con <Activity> el estado vive en refs/estado de React: al volver a la ruta no se rearma. */
 
 type ConVariables = CSSProperties & Record<`--${string}`, string | number | undefined>;
@@ -240,7 +240,7 @@ export function Contador({
 
 /**
  * Sello circular que se estampa UNA vez (decorativo, aria-hidden).
- * Texto que se usa: «LISTO PARA EL EXAMEN · REPAZO · ».
+ * Texto que se usa: «TODO LISTO PARA EL EXAMEN · ».
  */
 export function Sello({
   texto,

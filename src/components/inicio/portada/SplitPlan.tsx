@@ -6,11 +6,13 @@ import { VideoUnaVez } from "./VideoUnaVez";
 import { PRUEBA } from "./datos";
 
 /*
- * §7.8 · Split «Tu repaso, en tu calendario» (#plan).
- * Desde 1280: arte a la izquierda y texto a la derecha. Más angosto: texto arriba y arte abajo.
- * Arte: el video «repaso» (se reproduce una vez), la tarjeta «Tu plan» con sus 3 checks que se
- * dibujan, y la reevaluación 20/20 que se desapila desde detrás del plan.
- * Todo lo del arte es CONFIRMADO (§3): días, hora, 30 min, mar 15 y 20/20.
+ * Split «Tu repaso, en tu calendario» (#plan).
+ * Desde 1024: arte a la izquierda y texto a la derecha. Más angosto: texto arriba y arte abajo.
+ * Arte: el video «repaso» (se reproduce una vez), la tarjeta «Tu plan» con sus 3 sesiones
+ * agendadas (un reloj que se dibuja, no un check: en la prueba las sesiones se agendaron y la
+ * reevaluación se rindió antes) y la reevaluación 20/20 que se desapila desde detrás del plan.
+ * Todo lo del arte es CONFIRMADO: días, hora, 30 min y 20/20. La tarjeta de la reevaluación
+ * va sin fecha: se rindió antes del mar 15 agendado.
  */
 
 type ConVariables = CSSProperties & Record<`--${string}`, string | number | undefined>;
@@ -19,16 +21,16 @@ const SECCION = "px-5 pt-16 sm:px-8 sm:pt-[72px] md:pt-20 lg:px-10 lg:pt-[88px] 
 
 const r = (ms: number): ConVariables => ({ "--retraso": `${ms}ms` });
 
-/** Check de 20 px que se dibuja una vez en salvia. */
-function CheckDibujado({ retraso }: { retraso: number }) {
+/** Reloj de 20 px cuyas agujas se dibujan una vez en rosa: la sesión está agendada a esa hora. */
+function RelojDibujado({ retraso }: { retraso: number }) {
   return (
-    <span className="grid size-[1.35em] shrink-0 place-items-center rounded-full bg-salvia-suave shadow-[inset_0_0_0_1.5px_var(--color-salvia)]">
+    <span className="grid size-[1.35em] shrink-0 place-items-center rounded-full bg-rosa-suave shadow-[inset_0_0_0_1.5px_var(--color-rosa)]">
       <svg viewBox="0 0 16 16" className="size-[0.85em]" aria-hidden>
         <path
-          d="M3.6 8.4l2.8 2.8 6-6.4"
+          d="M8 3.6V8l3 2"
           fill="none"
-          stroke="var(--color-salvia-oscuro)"
-          strokeWidth={2.4}
+          stroke="var(--color-rosa-oscuro)"
+          strokeWidth={2.2}
           strokeLinecap="round"
           strokeLinejoin="round"
           pathLength={1}
@@ -53,8 +55,7 @@ function CheckDibujado({ retraso }: { retraso: number }) {
  *   borde inferior y la reevaluación montada sobre el plan.
  */
 function ArtePlan() {
-  const { sesiones, hora, minutosSesion, reevaluacion, notaReevaluacion, estadoFinal, temasFlojos } =
-    PRUEBA.confirmado;
+  const { sesiones, hora, minutosSesion, notaReevaluacion, estadoFinal, temasFlojos } = PRUEBA.confirmado;
   return (
     <Marco
       tono="var(--color-rosa-suave)"
@@ -77,7 +78,7 @@ function ArtePlan() {
           />
         </div>
 
-        {/* Tu plan: los checks se dibujan uno tras otro */}
+        {/* Tu plan: las agujas de cada reloj se dibujan una tras otra */}
         <Tarjeta
           aria-hidden
           giro={1.5}
@@ -90,7 +91,7 @@ function ArtePlan() {
           <ul className="mt-[0.75em] space-y-[0.55em]">
             {sesiones.map((s, i) => (
               <li key={s.dia} className="flex items-center gap-[0.65em] text-[0.9em] leading-tight">
-                <CheckDibujado retraso={600 + i * 250} />
+                <RelojDibujado retraso={600 + i * 250} />
                 <span className="min-w-0 text-tinta-2">
                   <b className="font-semibold text-tinta">{s.dia}</b> · {hora.replaceAll(" ", "\u00a0")} · {minutosSesion}{"\u00a0"}min
                 </span>
@@ -107,7 +108,7 @@ function ArtePlan() {
           style={{ ...r(1400), "--desde-x": "44%", "--desde-y": "-38%" } as ConVariables}
         >
           <p className="text-[0.7em] leading-tight font-bold tracking-[0.08em] text-salvia-oscuro uppercase">
-            Reevaluación · {reevaluacion.dia}
+            Reevaluación
           </p>
           <div className="mt-[0.4em] flex flex-wrap items-center justify-between gap-x-[0.8em] gap-y-[0.45em]">
             <p className="flex items-baseline gap-[0.25em]">
@@ -130,12 +131,13 @@ function ArtePlan() {
 export function SplitPlan() {
   return (
     <Aparecer as="section" id="plan" aria-label="Tu repaso, en tu calendario" className={SECCION}>
-      {/* Columnas en proporción 640 : 500 que llenan el contenedor (bordes parejos con el resto) */}
-      <div className="mx-auto grid max-w-contenido gap-10 sm:gap-12 xl:grid-cols-[minmax(0,640fr)_minmax(0,500fr)] xl:items-center xl:gap-14 3xl:gap-[72px]">
-        <div className="mx-auto w-full max-w-[680px] xl:mx-0 xl:max-w-none">
+      {/* Desde 1024, dos columnas iguales; desde 1280, en proporción 640 : 500 (bordes parejos con el resto) */}
+      <div className="mx-auto grid max-w-contenido gap-10 sm:gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-10 xl:grid-cols-[minmax(0,640fr)_minmax(0,500fr)] xl:gap-14 3xl:gap-[72px]">
+        <div className="mx-auto w-full max-w-[680px] lg:mx-0 lg:max-w-none">
           <Rotulo color="var(--color-rosa-oscuro)">Plan y reevaluación</Rotulo>
           <h2 className="titulo mt-3 text-seccion">
-            Tu repaso, en tu <Subrayado color="#E0699A">calendario</Subrayado>
+            {/* «en tu calendario» va junto: así no queda «en» colgando al final de la línea */}
+            Tu repaso, en{"\u00a0"}tu{"\u00a0"}<Subrayado color="#E0699A">calendario</Subrayado>
           </h2>
           <p className="mt-5 text-bajada text-tinta-2">
             El Planificador agenda sesiones cortas solo de lo que fallaste, en el horario que elijas. Días después, el
@@ -144,11 +146,14 @@ export function SplitPlan() {
           </p>
           <p className="mt-6 flex items-start gap-2.5 text-[16px] leading-6 text-gris">
             <Icono nombre="calendario" tamano={18} className="mt-[3px] text-rosa-oscuro" />
-            <span>Llévalo a Google Calendar, a Deska o a cualquier calendario con un archivo .ics.</span>
+            <span>
+              Descárgalo como archivo .ics para Google Calendar, Apple u Outlook, o cópialo al panel de Repazo en
+              Deska.
+            </span>
           </p>
         </div>
 
-        <Aparecer className="-mx-2 sm:mx-auto sm:w-full sm:max-w-[680px] xl:order-first xl:mx-0 xl:max-w-none">
+        <Aparecer className="-mx-2 sm:mx-auto sm:w-full sm:max-w-[680px] lg:order-first lg:mx-0 lg:max-w-none">
           <ArtePlan />
         </Aparecer>
       </div>

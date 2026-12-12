@@ -187,3 +187,11 @@ src/lib/cliente/       el ciclo, el guardado en el navegador, la grabación y la
 src/components/        las pantallas
 deska-panel/           el panel para Deska
 ```
+
+## Imágenes, videos y tipografías
+
+- Los retratos de los siete agentes (`public/agentes/`) y los dos videos ilustrativos de la portada
+  (`public/video/`) se generaron con IA para Repazo. Los videos se muestran con la etiqueta
+  «Video ilustrativo».
+- Las ilustraciones de las opciones y de los vacíos están dibujadas en SVG dentro del código.
+- Tipografías: Bricolage Grotesque, Figtree y Literata (Google Fonts, licencia OFL).

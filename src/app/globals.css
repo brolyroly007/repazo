@@ -67,7 +67,7 @@
   --text-seccion--line-height: 1.08;
   --text-seccion--letter-spacing: -0.03em;
   --text-seccion--font-weight: 600;
-  --text-cierre: clamp(2.25rem, 1.3rem + 3vw, 4rem); /* 36 → 64 */
+  --text-cierre: clamp(2.25rem, 1.3rem + 2.8vw, 3.75rem); /* 36 → 60 */
   --text-cierre--line-height: 1.04;
   --text-cierre--letter-spacing: -0.035em;
   --text-cierre--font-weight: 600;
@@ -109,14 +109,14 @@
   --shadow-alta: 0 10px 30px -10px rgb(74 46 20 / 0.22), 0 30px 70px -24px rgb(74 46 20 / 0.3);
   --shadow-hoja: 0 2px 6px rgb(74 46 20 / 0.06), 0 28px 56px -28px rgb(74 46 20 / 0.3);
   --shadow-libro:
-    0 2px 3px -1px rgb(40 24 10 / 0.2), 0 12px 24px -8px rgb(40 24 10 / 0.3),
+    0 1px 2px rgb(40 24 10 / 0.18), 0 12px 24px -8px rgb(40 24 10 / 0.3),
     0 28px 44px -20px rgb(40 24 10 / 0.3);
   --shadow-elevada: 0 22px 36px -16px rgb(74 46 20 / 0.4);
   --shadow-boton:
     inset 0 1px 0 rgb(255 255 255 / 0.14), 0 2px 4px rgb(30 26 22 / 0.18),
     0 10px 22px -10px rgb(30 26 22 / 0.55);
   --shadow-retrato:
-    0 1px 1px rgb(74 46 20 / 0.1), 0 3px 3px rgb(74 46 20 / 0.1),
+    0 1px 2px rgb(74 46 20 / 0.12), 0 4px 6px -2px rgb(74 46 20 / 0.12),
     0 8px 10px -4px rgb(74 46 20 / 0.18);
   --drop-shadow-flotante: 0 10px 18px rgb(74 46 20 / 0.2);
 
@@ -124,12 +124,12 @@
   --radius-caja: 0.875rem; /* 14 */
   --radius-tarjeta: 1.25rem; /* 20 */
   --radius-marco: 1.75rem; /* 28 (24 bajo 640, ver .marco) */
-  --radius-cierre: 2.5rem; /* 40 (28 bajo 640) */
+  --radius-cierre: 2.25rem; /* 36 */
 
   /* Anchos y cortes */
   --breakpoint-3xl: 112rem; /* 1792: para 1920 */
   --container-portada: 100rem; /* 1600: cabecera, hero, banda del equipo */
-  --container-contenido: 82rem; /* 1312: secciones de la portada */
+  --container-contenido: 80rem; /* 1280: secciones de la portada */
   --container-espacio: 92rem; /* 1472: espacio de la clase */
   --container-lectura: 46rem; /* 736: hojas de lectura */
 
@@ -268,6 +268,33 @@ body {
 @layer base {
   section[id] {
     scroll-margin-top: 88px;
+  }
+  /* Portada: al moverse con Tab o Shift+Tab, lo que recibe el foco no queda debajo de la
+     cabecera de vidrio (56 px; 64 desde 768) (WCAG 2.4.11). Va en cada control y no como
+     scroll-padding del <html>, porque scrollIntoView SUMA los dos: movería de más los saltos de
+     la clase (Examen, transcripción), que ya traen su scroll-mt. La clase (main.espacio) queda
+     fuera; ahí no se tapa nada. */
+  .cabecera-vidrio
+    ~ :not(.espacio)
+    :is(a[href], button, input, select, textarea, summary, video, [tabindex]) {
+    scroll-margin-top: 72px;
+  }
+  @media (width >= 48rem) {
+    .cabecera-vidrio
+      ~ :not(.espacio)
+      :is(a[href], button, input, select, textarea, summary, video, [tabindex]) {
+      scroll-margin-top: 80px;
+    }
+  }
+  /* Un <textarea> no lleva su caja a la vista sino el cursor, y eso no mira scroll-margin: solo
+     mientras uno de la portada tiene el foco, el documento reserva el alto de la cabecera. */
+  html:has(.cabecera-vidrio ~ :not(.espacio) textarea:focus) {
+    scroll-padding-top: 72px;
+  }
+  @media (width >= 48rem) {
+    html:has(.cabecera-vidrio ~ :not(.espacio) textarea:focus) {
+      scroll-padding-top: 80px;
+    }
   }
   p,
   li {
@@ -445,13 +472,19 @@ body {
   }
 }
 
-/* Modo examen (contrato E ↔ G, §8.6) */
+/* Modo examen: lo comparten el espacio de la clase y el examen */
 .espacio:has([data-rindiendo]) .oculto-en-examen {
   display: none !important;
 }
 .espacio:has([data-rindiendo]) .rejilla-espacio {
   grid-template-columns: minmax(0, 860px);
   justify-content: center;
+}
+/* La cabecera de la clase (primer hijo de main.espacio) se angosta con el examen: los dos
+   comparten bordes y no queda un hueco a su derecha. */
+.espacio:has([data-rindiendo]) > :is(.marco, .marco-diagonal):first-child {
+  max-width: 860px;
+  margin-inline: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

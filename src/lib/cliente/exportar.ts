@@ -29,7 +29,7 @@ function nombreArchivo(c: Clase, extension: string): string {
 
 const TINTA = "1E1A16";
 const PAPEL = "FBF7EF";
-const ACENTOS = ["E5A436", "EF6F57", "3D8FD1", "4FA67A", "8C7AE6", "E0699A"];
+const ACENTOS = ["E5A436", "EF6F57", "3D8FD1", "4FA67A", "46617D", "E0699A"];
 
 export async function descargarDiapositivas(c: Clase) {
   if (!c.material) return;
@@ -133,7 +133,7 @@ export async function descargarApuntes(c: Clase) {
         }),
       ),
     );
-    bloques.push(parrafo(r.para_recordar, { cursiva: true, color: "8A5A00" }));
+    bloques.push(parrafo(r.para_recordar, { negrita: true, color: "8A5A00" }));
   }
 
   if (c.apuntes) {

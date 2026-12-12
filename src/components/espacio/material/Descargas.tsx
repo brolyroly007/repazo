@@ -6,7 +6,7 @@ import type { Clase } from "@/lib/tipos";
 import { cx } from "../../ui";
 
 /*
- * Fichas para llevarse el material (§9.2). Son seguras: el Word y el PowerPoint se arman en el
+ * Fichas para llevarse el material. Son seguras: el Word y el PowerPoint se arman en el
  * navegador con lo que ya está guardado, sin llamar a ningún agente.
  */
 
@@ -65,20 +65,35 @@ function Ficha({
       aria-disabled={ocupado || undefined}
       aria-busy={ocupado || undefined}
       className={cx(
-        "flex min-h-14 min-w-0 items-center gap-3 rounded-tarjeta bg-hoja px-4 py-2 text-left shadow-flotante",
+        "group flex min-h-14 min-w-0 items-center gap-2.5 rounded-tarjeta border border-transparent bg-hoja px-3 py-2 text-left shadow-flotante sm:gap-3 sm:px-4",
         "transition-[translate,box-shadow] duration-300 ease-rebote hover:-translate-y-1 hover:shadow-elevada motion-reduce:hover:translate-y-0",
-        "disabled:pointer-events-none disabled:opacity-45 aria-disabled:cursor-progress",
+        "aria-disabled:cursor-progress",
+        // «Todavía no»: borde punteado y el documento apagado, pero los textos se leen enteros
+        // (bajar la opacidad de todo dejaba «Cuando…» en 1,9:1 y parecía un error).
+        "disabled:pointer-events-none disabled:border-dashed disabled:border-[rgb(138_90_0/0.32)] disabled:bg-hoja/55 disabled:shadow-none disabled:[&_svg]:opacity-45 disabled:[&_svg]:grayscale",
       )}
     >
       <Documento formato={formato} />
       <span className="min-w-0">
         <span className="sr-only">Descargar </span>
-        <span className="block truncate text-[15px] leading-5 font-semibold text-tinta">
+        <span className="block truncate text-[15px] leading-5 font-semibold text-tinta group-disabled:text-tinta-2">
           <span className="sm:hidden">{f.corto}</span>
           <span className="hidden sm:inline">{f.texto}</span>
         </span>
         <span aria-live="polite" className={cx("block text-meta leading-4 text-pretty", fallo ? "font-semibold text-coral-oscuro" : "text-gris")}>
-          {ocupado ? "Preparando…" : fallo ? "No se pudo, prueba otra vez" : disponible ? f.ext : "Cuando esté listo"}
+          {ocupado ? (
+            "Preparando…"
+          ) : fallo ? (
+            "No se pudo, prueba otra vez"
+          ) : disponible ? (
+            f.ext
+          ) : (
+            // En el celular la ficha mide la mitad: la frase larga se partía en 3 líneas.
+            <>
+              <span className="sm:hidden">Cuando esté listo</span>
+              <span className="max-sm:hidden">Cuando el Redactor termine</span>
+            </>
+          )}
         </span>
       </span>
     </button>

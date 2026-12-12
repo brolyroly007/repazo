@@ -2,14 +2,13 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { marcarSesionHecha } from "@/lib/cliente/conductor";
-import { googleDisponible } from "@/lib/cliente/google";
 import { aInstante, diasEntre, fechaLegible, horaLegible, sumarDias } from "@/lib/fechas";
 import type { Agenda, Clase, EventoAgenda, Paso } from "@/lib/tipos";
 import { RetratoAgente } from "../../RetratoAgente";
 import { Aparecer, useHoy } from "../../movimiento";
 import { Icono, Rotulo, Tarjeta, cx, estiloBoton } from "../../ui";
 
-/* La agenda del plan (SPEC §9.5): una columna por día hasta el examen, o una lista por día
+/* La agenda del plan: una columna por día hasta el examen, o una lista por día
    cuando no hay ancho (se decide por el ancho real del panel, no por el de la pantalla). */
 
 type ConVariables = CSSProperties & Record<`--${string}`, string | number | undefined>;
@@ -49,6 +48,14 @@ function cuandoEs(fecha: string, hoy: string): string {
 
 function utc(local: string, zona: string): string {
   return new Date(aInstante(local, zona)).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+}
+
+/** Lo que lleva el evento en Google Calendar: temas, objetivo y el enlace para volver a la clase. */
+function detalleEvento(e: EventoAgenda, claseId: string, nombre: (id: string) => string): string {
+  const lineas = [`Temas: ${e.tema_ids.map(nombre).join(", ")}`];
+  if (e.objetivo) lineas.push(`Objetivo: ${e.objetivo}`);
+  if (typeof window !== "undefined") lineas.push(`Ábrelo aquí: ${window.location.origin}/clase/${claseId}`);
+  return lineas.join("\n");
 }
 
 function enlaceGoogle(e: EventoAgenda, zona: string, detalle: string): string {
@@ -191,7 +198,7 @@ function Hora({ e, compacto, color }: { e: EventoAgenda; compacto?: boolean; col
     return (
       <p className="text-[12px] leading-4" style={{ color }}>
         <span className="block whitespace-nowrap font-bold">{hora}</span>
-        <span className="block font-medium opacity-85">{min}</span>
+        <span className="block font-medium">{min}</span>
       </p>
     );
   }
@@ -219,9 +226,22 @@ function ChipsTemas({ ids, nombre, tono }: { ids: string[]; nombre: (id: string)
   );
 }
 
-function EnlaceGoogle({ e, zona, detalle, compacto }: { e: EventoAgenda; zona: string; detalle: string; compacto?: boolean }) {
-  const href = e.enlace ?? (googleDisponible ? enlaceGoogle(e, zona, detalle) : null);
-  if (!href) return null;
+/** «Añadir a Google Calendar» de un evento suelto. Es una plantilla de calendar.google.com y no
+    necesita conectar la cuenta: sale siempre (la conexión de toda la agenda va en Salidas). */
+function EnlaceGoogle({
+  e,
+  zona,
+  detalle,
+  compacto,
+  tono = "var(--color-rosa-oscuro)",
+}: {
+  e: EventoAgenda;
+  zona: string;
+  detalle: string;
+  compacto?: boolean;
+  tono?: string;
+}) {
+  const href = e.enlace ?? enlaceGoogle(e, zona, detalle);
   const texto = e.enlace ? "Ver en Google Calendar" : "Añadir a Google Calendar";
   return (
     <a
@@ -230,9 +250,16 @@ function EnlaceGoogle({ e, zona, detalle, compacto }: { e: EventoAgenda; zona: s
       rel="noreferrer"
       aria-label={compacto ? `${texto}: ${e.tipo === "sesion" ? e.titulo : "Reevaluación"}` : undefined}
       title={compacto ? texto : undefined}
-      className="mt-2 inline-flex items-center gap-1 rounded-full text-[13px] font-semibold leading-4 text-rosa-oscuro hover:underline"
+      className={cx(
+        "inline-flex items-center rounded-full text-[13px] font-semibold leading-4",
+        compacto
+          ? "size-7 justify-center transition-colors duration-200 hover:bg-hoja/80"
+          : "min-h-7 gap-1 hover:underline",
+      )}
+      style={{ color: tono }}
     >
-      {!compacto && texto} <Icono nombre="externo" tamano={14} />
+      {!compacto && texto}
+      <Icono nombre="externo" tamano={14} />
     </a>
   );
 }
@@ -254,9 +281,7 @@ function BloqueSesion({
 }) {
   const hecha = !!e.hecha;
   const estilo: ConVariables = { "--retraso": `${retraso}ms` };
-  const detalle = `Temas: ${e.tema_ids.map(nombre).join(", ")}${e.objetivo ? `\nObjetivo: ${e.objetivo}` : ""}${
-    typeof window !== "undefined" ? `\nÁbrelo aquí: ${window.location.origin}/clase/${clase.id}` : ""
-  }`;
+  const tono = hecha ? "var(--color-salvia-oscuro)" : "var(--color-rosa-oscuro)";
   return (
     <div
       className={cx(
@@ -266,7 +291,7 @@ function BloqueSesion({
       )}
       style={estilo}
     >
-      <Hora e={e} compacto={compacto} color={hecha ? "var(--color-salvia-oscuro)" : "var(--color-rosa-oscuro)"} />
+      <Hora e={e} compacto={compacto} color={tono} />
       <p
         className={cx(
           "mt-1 hyphens-auto break-words font-semibold [hyphenate-limit-chars:10_4_4] transition-colors duration-300",
@@ -276,21 +301,22 @@ function BloqueSesion({
       >
         {e.titulo}
       </p>
-      {!compacto && (
-        <ChipsTemas
-          ids={e.tema_ids}
-          nombre={nombre}
-          tono={hecha ? "var(--color-salvia-oscuro)" : "var(--color-rosa-oscuro)"}
-        />
-      )}
-      <div className={cx("flex flex-wrap items-center gap-x-3", compacto ? "mt-2" : "mt-2.5")}>
+      {!compacto && <ChipsTemas ids={e.tema_ids} nombre={nombre} tono={tono} />}
+      {/* En la columna angosta, el check y el enlace caben juntos en una fila (gap de 4 px). */}
+      <div className={cx("flex flex-wrap items-center gap-y-1", compacto ? "mt-2 gap-x-1" : "mt-2.5 gap-x-3")}>
         <BotonHecha
           hecha={hecha}
           titulo={e.titulo}
           conTexto={!compacto}
           onCambio={() => marcarSesionHecha(clase.id, e.id, !hecha)}
         />
-        <EnlaceGoogle e={e} zona={zona} detalle={detalle} compacto={compacto} />
+        <EnlaceGoogle
+          e={e}
+          zona={zona}
+          detalle={detalleEvento(e, clase.id, nombre)}
+          compacto={compacto}
+          tono={tono}
+        />
       </div>
     </div>
   );
@@ -305,6 +331,7 @@ const BOTON_ANGOSTO = cx(
 
 function BloqueReevaluacion({
   e,
+  claseId,
   zona,
   nombre,
   rendida,
@@ -313,6 +340,7 @@ function BloqueReevaluacion({
   onIr,
 }: {
   e: EventoAgenda;
+  claseId: string;
   zona: string;
   nombre: (id: string) => string;
   rendida: boolean;
@@ -321,7 +349,6 @@ function BloqueReevaluacion({
   onIr: (p: Paso) => void;
 }) {
   const estilo: ConVariables = { "--retraso": `${retraso}ms` };
-  const detalle = `Temas: ${e.tema_ids.map(nombre).join(", ")}`;
   return (
     <div
       className={cx(
@@ -353,7 +380,13 @@ function BloqueReevaluacion({
           >
             Hacerla
           </button>
-          <EnlaceGoogle e={e} zona={zona} detalle={detalle} compacto={compacto} />
+          <EnlaceGoogle
+            e={e}
+            zona={zona}
+            detalle={detalleEvento(e, claseId, nombre)}
+            compacto={compacto}
+            tono="var(--color-pizarra-oscuro)"
+          />
         </div>
       )}
     </div>
@@ -393,7 +426,15 @@ export function Semana({ clase, agenda, onIr }: { clase: Clase; agenda: Agenda; 
   const temas = clase.analisis?.temas ?? [];
   const nombre = (id: string) => temas.find((t) => t.id === id)?.nombre ?? id;
   const columnas = armarColumnas(agenda.eventos, clase.fechaExamen, hoy);
-  const rendida = clase.pasos.reevaluacion === "listo" || !!clase.ajuste;
+  // Cada reevaluación es rendida o no por sí misma: si el cierre pide «un refuerzo más», agrega
+  // una nueva (sin `hecha`) que hay que hacer. Al entregar una, la app marca hecha la más
+  // próxima. Si el ciclo cerró con «listo para el examen», ya no queda ninguna por rendir.
+  const cicloCerrado = clase.ajuste?.siguiente_paso === "listo_para_examen";
+  const rendida = (e: EventoAgenda) => !!e.hecha || cicloCerrado;
+  const yaRindio =
+    cicloCerrado ||
+    clase.intentos.some((i) => i.tipo === "reevaluacion") ||
+    agenda.eventos.some((e) => e.tipo === "reevaluacion" && !!e.hecha);
   const examenValido = FECHA.test(clase.fechaExamen);
   const faltan = textoFaltan(examenValido && FECHA.test(hoy) ? diasEntre(hoy, clase.fechaExamen) : null);
 
@@ -413,9 +454,10 @@ export function Semana({ clase, agenda, onIr }: { clase: Clase; agenda: Agenda; 
       <BloqueReevaluacion
         key={e.id}
         e={e}
+        claseId={clase.id}
         zona={agenda.zona}
         nombre={nombre}
-        rendida={rendida}
+        rendida={rendida(e)}
         compacto={compacto}
         retraso={retrasos.get(e.id) ?? 0}
         onIr={onIr}
@@ -578,7 +620,7 @@ export function Semana({ clase, agenda, onIr }: { clase: Clase; agenda: Agenda; 
         </ol>
       </Aparecer>
 
-      <NotaProxima agenda={agenda} hoy={hoy} rendida={rendida} />
+      <NotaProxima agenda={agenda} hoy={hoy} rendida={rendida} yaRindio={yaRindio} />
     </Tarjeta>
   );
 }
@@ -593,13 +635,26 @@ function Leyenda({ color, children }: { color: string; children: ReactNode }) {
 }
 
 /** «Próxima sesión: …» o, si ya están todas, qué falta. */
-function NotaProxima({ agenda, hoy, rendida }: { agenda: Agenda; hoy: string; rendida: boolean }) {
+function NotaProxima({
+  agenda,
+  hoy,
+  rendida,
+  yaRindio,
+}: {
+  agenda: Agenda;
+  hoy: string;
+  rendida: (e: EventoAgenda) => boolean;
+  yaRindio: boolean;
+}) {
   const sesiones = agenda.eventos
     .filter((e) => e.tipo === "sesion")
     .sort((a, b) => a.inicio.localeCompare(b.inicio));
   if (!sesiones.length) return null;
   const proxima = sesiones.find((e) => !e.hecha);
-  const reev = agenda.eventos.find((e) => e.tipo === "reevaluacion");
+  // La reevaluación que falta es la más próxima sin rendir (tras un refuerzo hay otra).
+  const reev = agenda.eventos
+    .filter((e) => e.tipo === "reevaluacion" && !rendida(e))
+    .sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
   const n = sesiones.length;
 
   let contenido: ReactNode;
@@ -617,7 +672,7 @@ function NotaProxima({ agenda, hoy, rendida }: { agenda: Agenda; hoy: string; re
     );
   } else {
     const tus = n === 1 ? "tu sesión" : `tus ${n} sesiones`;
-    contenido = rendida ? (
+    contenido = !reev && yaRindio ? (
       <>
         <b className="font-semibold text-tinta">Hiciste {tus}</b> y ya rendiste tu reevaluación.
       </>

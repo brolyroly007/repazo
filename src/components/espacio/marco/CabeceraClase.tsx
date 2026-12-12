@@ -7,17 +7,22 @@ import { AGENTES, AGENTE_DEL_PASO } from "../../agentes";
 import { useHoy } from "../../movimiento";
 import { RetratoAgente } from "../../RetratoAgente";
 import { textoSiguientePaso, type ResumenClase } from "../../estadoClase";
-import { Cifra, FilaCifras, Icono, Marco, Rotulo, cx, numeroEs } from "../../ui";
+import { Cifra, Icono, Marco, Rotulo, cx, numeroEs } from "../../ui";
 
 /*
- * Cabecera de la clase (SPEC §8.2): marco teñido con el tono del agente del paso que se ve
+ * Cabecera de la clase: marco teñido con el tono del agente del paso que se ve
  * (se funde en 0,6 s al cambiar de paso), el curso, el título, la fecha del examen y, a la
  * derecha, las cifras de la clase. Con `cargando` es la cabecera de «Abriendo tu clase».
  */
 
 // En modo examen el riel se oculta: el marco ya no necesita el hueco inferior donde se apoya.
 const PADDING =
-  "mt-3 px-5 pt-5 pb-12 sm:mt-4 sm:px-8 sm:pt-8 sm:pb-14 xl:px-10 xl:pt-9 xl:pb-16 [.espacio:has([data-rindiendo])_&]:pb-7";
+  "mt-3 px-5 pt-5 pb-11 sm:mt-4 sm:px-8 sm:pt-8 sm:pb-14 xl:px-10 xl:pt-9 xl:pb-16 [.espacio:has([data-rindiendo])_&]:pb-7";
+
+// Bajo 640 la cabecera solo lleva resultados (nota, temas flojos, sesiones): el examen ya está
+// en la meta, quién trabaja en la tira del equipo y los temas en el material. Así el panel del
+// paso aparece en la primera pantalla del celular.
+const SOLO_DESDE_640 = "max-sm:hidden";
 
 /** Oscuro de la nota según su rango (14+ salvia, 11+ mostaza, si no coral). */
 function oscuroNota(n: number): string {
@@ -106,10 +111,13 @@ export function CabeceraClase({
 
   return (
     <Marco tono={tono} className={PADDING}>
-      <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-10">
+      <div className="grid gap-4 sm:gap-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-10">
         <div className="min-w-0">
           <Rotulo color="var(--color-tinta-2)">{resumen.curso}</Rotulo>
-          <h1 className="titulo mt-2 max-w-[24ch] text-clase text-tinta">{titulo}</h1>
+          {/* tabIndex -1: Espacio le pasa el foco al entrar desde «Tus clases» (sin contorno: no es un control). */}
+          <h1 tabIndex={-1} className="titulo mt-2 max-w-[24ch] text-clase text-tinta outline-none!">
+            {titulo}
+          </h1>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2.5">
             {meta}
             {siguiente && (
@@ -134,6 +142,11 @@ export function CabeceraClase({
 
 /* ---------- Cifras de la clase ---------- */
 
+/*
+ * Las cifras de la clase van en 34 px desde 640 (22 en el celular): la cosa más grande de la
+ * pantalla es la del panel (la nota, el anillo, el titular), no estas. Sin «—»: una ranura sin
+ * dato no se muestra.
+ */
 function Cifras({
   clase,
   resumen: r,
@@ -146,11 +159,13 @@ function Cifras({
   dias: number | null;
 }) {
   const ranuras: ReactNode[] = [];
+  let enCelular = 0;
 
   // Nota
   if (r.notaSimulacro !== undefined && r.notaReevaluacion !== undefined) {
     const antes = numeroEs(r.notaSimulacro);
     const ahora = numeroEs(r.notaReevaluacion);
+    enCelular++;
     ranuras.push(
       <Cifra
         key={`nota-${antes}-${ahora}`}
@@ -159,11 +174,12 @@ function Cifras({
         valor={ahora}
         unidad="/20"
         tono="var(--color-salvia-oscuro)"
-        etiqueta="tu nota, antes y ahora"
+        etiqueta="tu nota"
       />,
     );
   } else if (r.notaSimulacro !== undefined) {
     const nota = numeroEs(r.notaSimulacro);
+    enCelular++;
     ranuras.push(
       <Cifra
         key={`nota-${nota}`}
@@ -171,14 +187,14 @@ function Cifras({
         valor={nota}
         unidad="/20"
         tono={oscuroNota(r.notaSimulacro)}
-        etiqueta="nota del simulacro"
+        etiqueta="tu nota"
       />,
     );
   } else if (activos.length > 0) {
     ranuras.push(
       <Cifra
         key={`activos-${activos.join("-")}`}
-        className="animate-pop"
+        className={cx("animate-pop", SOLO_DESDE_640)}
         valor={
           // align-top: sin él, la línea toma la base del retrato y la cifra baja 5 px respecto de las otras.
           <span className="inline-flex h-[1em] items-center gap-2.5 align-top">
@@ -193,14 +209,11 @@ function Cifras({
         etiqueta="trabajando ahora"
       />,
     );
-  } else {
-    ranuras.push(
-      <Cifra key="nota-vacia" valor="—" tono="var(--color-gris-2)" etiqueta="tu nota" nota="después del simulacro" />,
-    );
   }
 
   // Temas flojos
   if (r.flojosAntes !== undefined && r.flojosAhora !== undefined) {
+    enCelular++;
     ranuras.push(
       <Cifra
         key={`flojos-${r.flojosAntes}-${r.flojosAhora}`}
@@ -212,6 +225,7 @@ function Cifras({
       />,
     );
   } else if (r.flojosAntes !== undefined) {
+    enCelular++;
     ranuras.push(
       <Cifra
         key={`flojos-${r.flojosAntes}`}
@@ -226,7 +240,7 @@ function Cifras({
     ranuras.push(
       <Cifra
         key={`temas-${n}`}
-        className="animate-pop"
+        className={cx("animate-pop", SOLO_DESDE_640)}
         valor={n}
         etiqueta={n === 1 ? "tema en tu clase" : "temas en tu clase"}
       />,
@@ -235,6 +249,7 @@ function Cifras({
 
   // Repaso
   if (r.sesiones) {
+    enCelular++;
     ranuras.push(
       <Cifra
         key={`repaso-${r.sesiones.hechas}-${r.sesiones.total}`}
@@ -253,7 +268,7 @@ function Cifras({
     ranuras.push(
       <Cifra
         key={`examen-${valor}`}
-        className="animate-pop"
+        className={cx("animate-pop", SOLO_DESDE_640)}
         valor={valor}
         unidad={dias > 1 ? "\u00a0días" : undefined}
         etiqueta={dias < 0 ? "tu examen" : dias <= 1 ? "es tu examen" : "para tu examen"}
@@ -261,7 +276,16 @@ function Cifras({
     );
   }
 
+  if (!ranuras.length) return null;
   return (
-    <FilaCifras className="oculto-en-examen xl:[&_.cifra]:text-cifra-l lg:justify-end">{ranuras}</FilaCifras>
+    <div
+      className={cx(
+        "oculto-en-examen flex flex-wrap gap-x-6 gap-y-3 sm:gap-x-10 sm:gap-y-5 lg:justify-end",
+        "[&_.cifra]:text-cifra-s sm:[&_.cifra]:text-cifra-m",
+        !enCelular && SOLO_DESDE_640,
+      )}
+    >
+      {ranuras}
+    </div>
   );
 }

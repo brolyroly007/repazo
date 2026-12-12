@@ -10,8 +10,11 @@ import { Icono, cx, estiloBoton, plural } from "../../ui";
 import { Equipo } from "../Equipo";
 
 /*
- * Tira del equipo (SPEC §8.5), solo bajo 1024 px: quién trabaja y qué pasó último, en una
- * línea. «Ver tu equipo» despliega ahí mismo el mismo <Equipo> de la columna derecha.
+ * Tira del equipo, solo bajo 1024 px: quién trabaja y qué pasó último, en una
+ * fila. «Ver tu equipo» despliega ahí mismo el mismo <Equipo> de la columna derecha.
+ * La frase va en hasta 2 líneas (en 1 quedaba «Te dejo el resumen de…», que no se entiende).
+ * Bajo 640 el botón es solo la flecha (su nombre sigue siendo «Ver tu equipo · …»), para que
+ * la tira ocupe una fila y el panel del paso suba.
  */
 
 export function TiraEquipo({
@@ -77,7 +80,7 @@ export function TiraEquipo({
       {/* Teñida de petróleo (el color de las decisiones y de «Tu equipo»): así no quedan dos
           tarjetas blancas iguales apiladas bajo la cabecera, y se lee como el mismo equipo que
           se despliega debajo. */}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 rounded-[20px] bg-[linear-gradient(115deg,var(--color-petroleo-suave)_0%,color-mix(in_oklab,var(--color-petroleo-suave)_55%,var(--color-hoja))_100%)] p-3 shadow-suave sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[20px] bg-[linear-gradient(115deg,var(--color-petroleo-suave)_0%,color-mix(in_oklab,var(--color-petroleo-suave)_55%,var(--color-hoja))_100%)] p-3 shadow-suave">
         <span aria-hidden className="flex -space-x-2.5 pl-0.5">
           {caras.map((a) => (
             <RetratoAgente
@@ -93,7 +96,7 @@ export function TiraEquipo({
         <p
           aria-live="polite"
           className={cx(
-            "line-clamp-2 min-w-0 text-[14px] leading-5 sm:line-clamp-1",
+            "line-clamp-2 min-w-0 text-[14px] leading-5",
             tono === "error"
               ? "font-semibold text-coral-oscuro"
               : tono === "fuerte"
@@ -109,9 +112,11 @@ export function TiraEquipo({
           aria-expanded={abierto}
           aria-controls={idEquipo}
           onClick={() => setAbierto(!abierto)}
-          className={cx(estiloBoton("secundario", "sm"), "col-span-2 w-full sm:col-span-1 sm:w-auto")}
+          className={cx(estiloBoton("secundario", "sm"), "max-sm:w-9 max-sm:px-0")}
         >
-          {decisiones > 0 ? `Ver tu equipo · ${plural(decisiones, "decisión", "decisiones")}` : "Ver tu equipo"}
+          <span className="max-sm:sr-only">
+            {decisiones > 0 ? `Ver tu equipo · ${plural(decisiones, "decisión", "decisiones")}` : "Ver tu equipo"}
+          </span>
           <Icono
             nombre="abajo"
             tamano={16}

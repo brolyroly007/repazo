@@ -7,18 +7,23 @@ import { ContinuarClase } from "./ContinuarClase";
 import { PRUEBA } from "./datos";
 
 /*
- * Hero de la portada (SPEC §7.2): marco mostaza-medio con resplandor (mostaza + petróleo-suave),
+ * Hero de la portada: marco mostaza-medio con resplandor (mostaza + petróleo-suave),
  * el texto a la izquierda y el collage sobre el video del aula.
+ * - Desde 1024 (no desde 1280) va en 2 columnas: en 1 columna la mitad derecha del
+ *   marco quedaba vacía y el collage caía debajo del pliegue en una laptop de 1024×768.
+ *   El H1 sale de la medida real (8,36 em para «Repasa solo lo que»): 4,8vw entra en su columna.
+ * - Desde 1024 la columna de texto va centrada: le reserva 80 px a la pastilla «Sigue con…», que
+ *   aparece al terminar de leer IndexedDB; si no, el titular saltaba 40 px al cargar.
  * No va dentro de un `Aparecer`: tiene que pintarse ya. Sus eventos son CSS de una vez.
- * Sobre mostaza-medio el texto secundario va en tinta-2 (el gris no pasa AA, §4.4).
+ * Sobre mostaza-medio el texto secundario va en tinta-2 (el gris no pasa AA).
  */
 
 type ConVariables = CSSProperties & Record<`--${string}`, string | number | undefined>;
 const retraso = (n: number): ConVariables => ({ "--retraso": `${n}ms` });
 
 const { confirmado } = PRUEBA;
-/** Resumen del collage para lector de pantalla (solo cifras confirmadas, §3). */
-const RESUMEN_COLLAGE = `Ejemplo real: simulacro de ${confirmado.notaSimulacro} sobre 20 con dos temas en 0 %, plan de ${confirmado.sesiones.length} sesiones de ${confirmado.minutosSesion} minutos y reevaluación de ${confirmado.notaReevaluacion} sobre 20.`;
+/** Resumen del collage para lector de pantalla (solo cifras confirmadas). */
+const RESUMEN_COLLAGE = `En la prueba con la clase de ejemplo: simulacro de ${confirmado.notaSimulacro} sobre 20 con dos temas en 0 %, plan de ${confirmado.sesiones.length} sesiones de ${confirmado.minutosSesion} minutos y reevaluación de ${confirmado.notaReevaluacion} sobre 20.`;
 
 export function Hero() {
   return (
@@ -35,7 +40,8 @@ export function Hero() {
         <div
           className={cx(
             "grid gap-10 md:gap-12",
-            "xl:min-h-[640px] xl:grid-cols-[560px_minmax(0,1fr)] xl:items-center xl:gap-10",
+            "lg:min-h-[600px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-8",
+            "xl:min-h-[640px] xl:grid-cols-[520px_minmax(0,1fr)] xl:gap-10",
             "3xl:min-h-[760px] 3xl:grid-cols-[660px_minmax(0,1fr)] 3xl:gap-16",
           )}
         >
@@ -45,7 +51,7 @@ export function Hero() {
               className={cx(
                 "titulo animate-revelar text-wrap text-tinta",
                 "text-[clamp(2.125rem,9.6vw,2.5rem)] leading-[1.02] tracking-[-0.035em]",
-                "sm:text-[56px] md:text-[64px] xl:text-[60px] 3xl:text-[76px]",
+                "sm:text-[56px] md:text-[64px] lg:text-[clamp(48px,4.8vw,58px)] xl:text-[58px] 3xl:text-[76px]",
               )}
               style={retraso(0)}
             >
@@ -60,7 +66,7 @@ export function Hero() {
               className={cx(
                 "mt-5 animate-revelar text-tinta-2 sm:mt-6",
                 "text-[17px] leading-[26px] sm:text-[18px] sm:leading-[28px] md:max-w-[520px] md:text-[19px] md:leading-[30px]",
-                "lg:text-[20px] xl:max-w-[500px] 3xl:max-w-[600px] 3xl:leading-[31px]",
+                "lg:text-[18px] lg:leading-[28px] xl:max-w-[500px] xl:text-[20px] xl:leading-[30px] 3xl:max-w-[600px] 3xl:leading-[31px]",
               )}
               style={retraso(80)}
             >
@@ -86,7 +92,10 @@ export function Hero() {
               <span>Sin crear cuenta. Tus clases se guardan solo en este navegador.</span>
             </p>
 
-            <ContinuarClase />
+            {/* flex: el mt-6 de la pastilla queda adentro (sin colapsar), así mide 80 px con o sin ella */}
+            <div className="flex flex-col lg:min-h-20">
+              <ContinuarClase />
+            </div>
           </div>
 
           {/* Collage sobre el video */}

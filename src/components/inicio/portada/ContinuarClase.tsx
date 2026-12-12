@@ -10,8 +10,10 @@ import { listarClases, useVersionClases } from "@/lib/cliente/almacen";
 import { PASOS, type Clase, type Paso } from "@/lib/tipos";
 
 /**
- * Pastilla «Sigue con …» del hero (SPEC §7.2): lleva a quien vuelve directo a su clase más
- * reciente. No aparece si todavía no hay clases (ni en el servidor).
+ * Pastilla «Sigue con …» del hero: lleva a quien vuelve directo a su clase más
+ * reciente. No aparece si todavía no hay clases (ni en el servidor). Con el ciclo cerrado y la
+ * clase lista para el examen no hay nada que seguir: dice «Vuelve a …».
+ * Mide 80 px (mt-6 + h-14): el hero le reserva ese alto donde la columna va centrada.
  */
 export function ContinuarClase() {
   const version = useVersionClases();
@@ -54,7 +56,7 @@ export function ContinuarClase() {
         <RetratoAgente id={AGENTE_DEL_PASO[paso]} tamano={40} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] leading-5 font-semibold text-tinta">
-            Sigue con «{r.titulo}»
+            {r.fase === "listo" ? "Vuelve a" : "Sigue con"} «{r.titulo}»
           </span>
           <span className="block truncate text-[13px] leading-[18px] text-tinta-2">{detalle}</span>
         </span>

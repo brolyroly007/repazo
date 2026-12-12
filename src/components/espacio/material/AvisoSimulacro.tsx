@@ -7,7 +7,7 @@ import { RetratoAgente } from "../../RetratoAgente";
 import { AnilloAvance, Boton, Icono, Rotulo, cx, plural } from "../../ui";
 
 /*
- * Aviso del simulacro dentro del material (§9.2): bloque pizarra que se monta sobre el borde de
+ * Aviso del simulacro dentro del material: bloque pizarra que se monta sobre el borde de
  * la cabecera. Se muestra mientras el simulacro no se haya rendido. Reemplaza al banner morado de antes.
  */
 
@@ -121,7 +121,7 @@ export function AvisoSimulacro({
               color="var(--color-hoja)"
               fondo="var(--color-pizarra-oscuro)"
             >
-              <span className="cifra text-[11px] text-hoja">
+              <span className="cifra text-[12px] text-hoja">
                 {frac.hecho}/{frac.total}
               </span>
             </AnilloAvance>

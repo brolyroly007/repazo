@@ -10,14 +10,16 @@ import { TarjetaDecision } from "../../agentes-piezas";
 import { resumenClase, textoSiguientePaso } from "../../estadoClase";
 import { Subrayado } from "../../marca";
 import { Aparecer, Contador, Sello } from "../../movimiento";
-import { BarraDoble, Boton, Cifra, FilaCifras, Icono, Marco, Rotulo, Tarjeta, cx, numeroEs, plural } from "../../ui";
+import { Barra, BarraDoble, Boton, Icono, Marco, Rotulo, Tarjeta, cx, numeroEs, plural } from "../../ui";
 import { LineaNodos, type Nodo } from "./PlanPropuesto";
-import { AnilloNota, claseCifraAnillo, nombreTema, porcentaje, sinCortes } from "./ResultadoSimulacro";
+import { AnilloNota, COMPOSICION_NOTA, claseCifraAnillo, nombreTema, porcentaje, sinCortes } from "./ResultadoSimulacro";
 
 /*
- * Cierre del ciclo (SPEC §9.6). Sin confeti: todo son eventos de una sola vez y en orden.
+ * Cierre del ciclo. Sin confeti: todo son eventos de una sola vez y en orden.
  * El anillo se llena y el contador sube (1,2 s) → el subrayado se dibuja (desde 900 ms)
  * → el sello se estampa (1,4 s).
+ * La nota sale una sola vez en grande (el anillo): el sello lleva un visto (o «+1» si toca
+ * un refuerzo) y «Tu ciclo completo» es solo la línea de hitos, sin repetir las cifras.
  */
 
 type ConVariables = CSSProperties & Record<`--${string}`, string>;
@@ -35,6 +37,8 @@ const VARIANTES: Record<
     anillo: string;
     pista: string;
     sello: string;
+    /** Centro del sello: sin centro lleva un visto. */
+    selloCentro?: string;
     selloFondo: string;
   }
 > = {
@@ -46,7 +50,7 @@ const VARIANTES: Record<
     suave: "var(--color-salvia-suave)",
     anillo: "var(--color-hoja)",
     pista: "rgb(255 255 255 / .18)",
-    sello: "LISTO PARA EL EXAMEN · REPAZO · ",
+    sello: "TODO LISTO PARA EL EXAMEN · ",
     selloFondo: "var(--color-salvia-fuerte)",
   },
   un_refuerzo_mas: {
@@ -58,6 +62,7 @@ const VARIANTES: Record<
     anillo: "var(--color-tinta)",
     pista: "rgb(30 26 22 / .14)",
     sello: "UN REFUERZO MÁS · REPAZO · ",
+    selloCentro: "+1",
     selloFondo: "var(--color-mostaza)",
   },
   repasar_de_nuevo: {
@@ -69,6 +74,7 @@ const VARIANTES: Record<
     anillo: "var(--color-hoja)",
     pista: "rgb(255 255 255 / .2)",
     sello: "REPASAR DE NUEVO · REPAZO · ",
+    selloCentro: "+1",
     selloFondo: "var(--color-coral-fuerte)",
   },
 };
@@ -155,12 +161,20 @@ export function CierreCiclo({
   // Antes y después, tema por tema
   const antes = dominioAntes(clase, reev);
   const despues = reev.correccion?.dominio ?? [];
+  // Sin medición (un tema que el simulacro no midió) no se inventa un 0 %: queda «—» y sin delta.
   const filas = (ajuste.temas.length ? ajuste.temas.map((t) => t.tema_id) : despues.map((d) => d.tema_id)).map(
     (id) => {
-      const a = antes.find((x) => x.tema_id === id)?.porcentaje ?? 0;
-      const h = despues.find((x) => x.tema_id === id)?.porcentaje ?? a;
+      const a = antes.find((x) => x.tema_id === id)?.porcentaje ?? null;
+      const h = despues.find((x) => x.tema_id === id)?.porcentaje ?? null;
       const t = ajuste.temas.find((x) => x.tema_id === id);
-      return { id, a, h, delta: Math.round(h - a), sigueFlojo: t?.estado === "sigue_flojo", comentario: t?.comentario };
+      return {
+        id,
+        a,
+        h,
+        delta: a !== null && h !== null ? Math.round(h - a) : null,
+        sigueFlojo: t?.estado === "sigue_flojo",
+        comentario: t?.comentario,
+      };
     },
   );
 
@@ -172,7 +186,6 @@ export function CierreCiclo({
   const nSesiones = sesionesAgenda.length || sesionesPlan.length;
   const duraciones = sesionesPlan.map((s) => s.duracion_min);
   const duracionUnica = duraciones.length > 0 && duraciones.every((x) => x === duraciones[0]) ? duraciones[0] : null;
-  const hechas = r.sesiones?.hechas ?? 0;
 
   const hitos: Nodo[] = [
     ...(notaSim !== undefined
@@ -181,12 +194,8 @@ export function CierreCiclo({
     ...(nSesiones > 0
       ? [
           {
-            titulo: plural(nSesiones, "sesión", "sesiones"),
-            detalle: sesionesAgenda.length
-              ? enumerar(sesionesAgenda.map((e) => diaCorto(e.inicio)))
-              : duracionUnica
-                ? `de ${duracionUnica} min`
-                : undefined,
+            titulo: `${plural(nSesiones, "sesión", "sesiones")}${duracionUnica ? ` · ${duracionUnica} min` : ""}`,
+            detalle: sesionesAgenda.length ? enumerar(sesionesAgenda.map((e) => diaCorto(e.inicio))) : undefined,
             color: "var(--color-rosa)",
           },
         ]
@@ -205,13 +214,15 @@ export function CierreCiclo({
           aria-label="Cierre del ciclo"
           className={cx(
             "relative rounded-marco p-6 pb-16 shadow-flotante sm:p-10 sm:pb-20",
-            "grid gap-8 @2xl:grid-cols-[auto_minmax(0,1fr)] @2xl:items-center @2xl:gap-24",
+            // El espacio entre columnas deja lugar al sello, que sobresale 64 px del anillo.
+            "grid @xl:gap-x-20 @2xl:gap-x-24",
+            COMPOSICION_NOTA.rejilla,
             v.bloque,
             v.oscuro && "sobre-oscuro",
           )}
           style={luz}
         >
-          <div className="relative w-fit">
+          <div className={cx("relative mb-8 w-fit", COMPOSICION_NOTA.anillo)}>
             <AnilloNota
               valor={notaReev / 20}
               etiqueta={`Nota de tu reevaluación: ${numeroEs(notaReev)} de 20`}
@@ -234,10 +245,10 @@ export function CierreCiclo({
               }
             />
             {/* En la esquina, sin tapar la nota: se estampa al final (1,4 s). */}
-            <div className="absolute -top-3 -right-16 size-[120px] origin-top-right scale-[0.8] @lg:-top-6 @lg:-right-16 @lg:scale-100">
+            <div className="absolute -top-3 -right-16 size-[120px] origin-top-right scale-[0.8] @2xl:-top-6 @2xl:scale-100">
               <Sello
                 texto={v.sello}
-                centro={numeroEs(notaReev)}
+                centro={v.selloCentro}
                 color={v.texto}
                 fondo={v.selloFondo}
                 tamano={120}
@@ -246,24 +257,31 @@ export function CierreCiclo({
             </div>
           </div>
 
-          <div className="min-w-0">
+          <div className={cx("min-w-0", COMPOSICION_NOTA.cabeza)}>
             <Rotulo color={v.suave}>
               Reevaluación{diaReev ? ` · ${fechaLegible(diaReev.slice(0, 10))}` : ""}
             </Rotulo>
             <h2 className="titulo mt-3 text-seccion" style={{ color: v.texto }}>
               <Titular siguiente={ajuste.siguiente_paso} color={v.texto} />
             </h2>
-            {ajuste.veredicto && (
-              <p className="mt-5 text-[20px] leading-7 font-semibold" style={{ color: v.texto }}>
-                {sinCortes(ajuste.veredicto)}
-              </p>
-            )}
-            {ajuste.mensaje_estudiante && (
-              <p className="mt-2 max-w-[58ch] text-[17px] leading-[27px]" style={{ color: v.suave }}>
-                {sinCortes(ajuste.mensaje_estudiante)}
-              </p>
-            )}
           </div>
+          {(ajuste.veredicto || ajuste.mensaje_estudiante) && (
+            <div className={cx("mt-5 min-w-0 @xl:mt-7 @2xl:mt-5", COMPOSICION_NOTA.cuerpo)}>
+              {ajuste.veredicto && (
+                <p className="text-[20px] leading-7 font-semibold" style={{ color: v.texto }}>
+                  {sinCortes(ajuste.veredicto)}
+                </p>
+              )}
+              {ajuste.mensaje_estudiante && (
+                <p
+                  className={cx("max-w-[58ch] text-[17px] leading-[27px]", ajuste.veredicto && "mt-2")}
+                  style={{ color: v.suave }}
+                >
+                  {sinCortes(ajuste.mensaje_estudiante)}
+                </p>
+              )}
+            </div>
+          )}
         </section>
 
         {/* 2 · Antes y después, montado sobre el borde */}
@@ -274,32 +292,50 @@ export function CierreCiclo({
               <ul className="mt-5 space-y-6">
                 {filas.map((f, i) => {
                   const nombre = nombreTema(temas, f.id);
-                  const sube = f.delta > 0 && !f.sigueFlojo;
+                  const sube = f.delta !== null ? f.delta > 0 && !f.sigueFlojo : !f.sigueFlojo;
+                  const colorAhora = sube ? "var(--color-salvia)" : "var(--color-coral)";
+                  const textoA = f.a !== null ? porcentaje(f.a) : "—";
+                  const textoH = f.h !== null ? porcentaje(f.h) : "—";
                   return (
                     <li key={f.id}>
                       <div className="flex items-baseline justify-between gap-4">
                         <p className="min-w-0 text-[16px] leading-6 font-semibold text-tinta">{nombre}</p>
-                        <p
-                          className={cx(
-                            "cifra shrink-0 text-[24px]",
-                            sube ? "text-salvia-oscuro" : "text-coral-oscuro",
-                          )}
-                        >
-                          {f.delta > 0 ? "+" : f.delta < 0 ? "−" : "+"}
-                          {porcentaje(Math.abs(f.delta))}
-                        </p>
+                        {f.delta !== null && (
+                          <p
+                            className={cx(
+                              "cifra shrink-0 text-[24px]",
+                              sube ? "text-salvia-oscuro" : "text-coral-oscuro",
+                            )}
+                          >
+                            {f.delta > 0 ? "+" : f.delta < 0 ? "−" : "+"}
+                            {porcentaje(Math.abs(f.delta))}
+                          </p>
+                        )}
                       </div>
                       <div className="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
-                        <span className="text-meta whitespace-nowrap text-gris">Antes {porcentaje(f.a)}</span>
-                        <BarraDoble
-                          antes={f.a / 100}
-                          ahora={f.h / 100}
-                          alto={14}
-                          colorAhora={sube ? "var(--color-salvia)" : "var(--color-coral)"}
-                          retraso={400 + i * 120}
-                          etiqueta={`${nombre}: de ${porcentaje(f.a)} a ${porcentaje(f.h)}`}
-                        />
-                        <span className="text-meta whitespace-nowrap text-gris">Ahora {porcentaje(f.h)}</span>
+                        <span className="text-meta whitespace-nowrap text-gris">Antes {textoA}</span>
+                        {f.a !== null && f.h !== null ? (
+                          <BarraDoble
+                            antes={f.a / 100}
+                            ahora={f.h / 100}
+                            alto={14}
+                            colorAhora={colorAhora}
+                            retraso={400 + i * 120}
+                            etiqueta={`${nombre}: de ${textoA} a ${textoH}`}
+                          />
+                        ) : (
+                          // Sin una de las dos mediciones: una barra simple con la que hay, sin muñón de «venía de cero».
+                          <Barra
+                            valor={(f.h ?? f.a ?? 0) / 100}
+                            color={f.h !== null ? colorAhora : "var(--color-previo)"}
+                            fondo="var(--color-papel-3)"
+                            alto={14}
+                            animada
+                            retraso={400 + i * 120}
+                            etiqueta={`${nombre}: antes ${f.a !== null ? textoA : "sin medir"}, ahora ${f.h !== null ? textoH : "sin medir"}`}
+                          />
+                        )}
+                        <span className="text-meta whitespace-nowrap text-gris">Ahora {textoH}</span>
                       </div>
                       {f.comentario && <p className="mt-2 text-[14px] leading-5 text-tinta-2">{sinCortes(f.comentario)}</p>}
                     </li>
@@ -332,36 +368,9 @@ export function CierreCiclo({
 
       {/* 3 · Tu ciclo completo */}
       <Marco as="section" diagonal tono="var(--color-salvia-suave)" className="p-6 sm:p-8" aria-label="Tu ciclo completo">
+        {/* Solo la línea de hitos: las cifras ya están en la cabecera de la clase y en el bloque de arriba. */}
         <Rotulo color="var(--color-salvia-oscuro)">Tu ciclo completo</Rotulo>
-        <FilaCifras className="mt-5">
-          {notaSim !== undefined && (
-            <Cifra antes={numeroEs(notaSim)} valor={numeroEs(notaReev)} etiqueta="tu nota" tono="var(--color-salvia-oscuro)" />
-          )}
-          {r.flojosAntes !== undefined && (
-            <Cifra
-              antes={r.flojosAntes}
-              valor={r.flojosAhora ?? r.flojosAntes}
-              etiqueta="temas flojos"
-              tono={(r.flojosAhora ?? 1) === 0 ? "var(--color-salvia-oscuro)" : "var(--color-coral-oscuro)"}
-            />
-          )}
-          {nSesiones > 0 && (
-            <Cifra
-              valor={nSesiones}
-              unidad={duracionUnica ? ` × ${duracionUnica} min` : undefined}
-              etiqueta={nSesiones === 1 ? "sesión de repaso" : "sesiones de repaso"}
-            />
-          )}
-          {r.sesiones && (
-            <Cifra
-              valor={hechas}
-              unidad={` de ${r.sesiones.total}`}
-              etiqueta={r.sesiones.total === 1 ? "hecha" : "hechas"}
-              punto="var(--color-rosa)"
-            />
-          )}
-        </FilaCifras>
-        <Aparecer className="mt-8">
+        <Aparecer className="mt-6">
           <LineaNodos nodos={hitos} linea="var(--color-salvia)" etiqueta="Tu ciclo, de principio a fin" />
         </Aparecer>
       </Marco>

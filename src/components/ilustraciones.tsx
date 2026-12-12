@@ -9,7 +9,7 @@ const PIEL_1 = "#E8A87C";
 const PIEL_2 = "#A86B45";
 const PIEL_3 = "#F3C9A3";
 const PELO = "#2B211C";
-/** Sombra plana bajo cada dibujo (SPEC §11). */
+/** Sombra plana bajo cada dibujo. */
 const SOMBRA = "rgb(30 26 22 / .08)";
 
 type P = { className?: string };

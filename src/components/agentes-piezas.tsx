@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import type { ActividadAgente, AgenteId, Clase } from "@/lib/tipos";
 import { AGENTES } from "./agentes";
 import { RetratoAgente } from "./RetratoAgente";
-import { AnilloAvance, Marco, Rotulo, Tarjeta, cx } from "./ui";
+import { AnilloAvance, Boton, Icono, Marco, Rotulo, Tarjeta, cx } from "./ui";
 
 /* ---------- Ayudas ---------- */
 
@@ -40,6 +40,22 @@ export function ultimosDe(c: Clase, agente: AgenteId, n: number): ActividadAgent
 /** «100 %» y «7:00 p. m.» sin cortes de línea en medio (los textos de los agentes traen espacio normal). */
 function pegar(t: string): string {
   return t.replace(/(\d) %/g, "$1 %").replace(/(\d{1,2}:\d{2}) ([ap])\. ?m\./g, "$1 $2. m.");
+}
+
+/** Nombres que siguen con mayúscula aunque vayan después de dos puntos. */
+const PROPIOS = new Set(["Google", "Repazo", "Deepgram", "Word", "PowerPoint", "Calendar"]);
+
+/**
+ * Lo que sigue a «Por qué:» va en minúscula, como en el resto de la portada
+ * («Por qué: en tu simulacro…»). Los modelos lo escriben con mayúscula. Respeta siglas
+ * («IA», «PDF») y nombres propios (los agentes, Google…).
+ */
+export function trasDosPuntos(t: string): string {
+  const m = t.match(/^(\s*)([A-ZÁÉÍÓÚÑÜ])([a-záéíóúñü]*)(?![A-Za-zÁÉÍÓÚÑÜáéíóúñü0-9])/);
+  if (!m) return t;
+  const palabra = m[2] + m[3];
+  if (PROPIOS.has(palabra) || Object.values(AGENTES).some((a) => a.nombre === palabra)) return t;
+  return m[1] + m[2].toLocaleLowerCase("es") + t.slice(m[1].length + 1);
 }
 
 /** «7:42 p. m.» en la hora del navegador. */
@@ -113,17 +129,28 @@ export function CabeceraPaso({
       <Marco diagonal tono={tono ?? principal.suave} className="p-5 pb-14 sm:p-8 sm:pb-16">
         <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between md:gap-8">
           <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:gap-5">
-            <div className="flex shrink-0 items-start">
-              <RetratoDoble agente={agentes[0]} chico={56} grande={72} encuadre="busto" className="relative" />
+            {/* Con dos agentes ninguno tapa la cara del otro: bajo 640 el segundo es una insignia
+                de 32 px en la esquina de abajo del primero (tapa menos del 15 %, y nunca la cara);
+                desde 640 van lado a lado. */}
+            <div className={cx("flex shrink-0 items-start gap-2", segundo && "mb-2 sm:mb-0")}>
+              <span className="relative inline-flex">
+                <RetratoDoble agente={agentes[0]} chico={56} grande={72} encuadre="busto" />
+                {segundo && (
+                  <span className="absolute -right-4 -bottom-3 inline-flex sm:hidden">
+                    <RetratoAgente
+                      id={segundo}
+                      forma="cuadro"
+                      tamano={32}
+                      encuadre="cara"
+                      className="ring-[3px] ring-hoja"
+                    />
+                  </span>
+                )}
+              </span>
               {segundo && (
-                <RetratoDoble
-                  agente={segundo}
-                  chico={56}
-                  grande={72}
-                  encuadre="busto"
-                  className="relative -ml-4 mt-3"
-                  claseRetrato="ring-4 ring-hoja"
-                />
+                <span className="hidden sm:inline-flex">
+                  <RetratoAgente id={segundo} forma="cuadro" tamano={72} encuadre="busto" />
+                </span>
               )}
             </div>
             <div className="min-w-0 pt-0.5">
@@ -260,6 +287,171 @@ export function TrabajandoAgente({
   );
 }
 
+/* ---------- Un paso que todavía no toca ---------- */
+
+const DIAS_SEMANA = ["L", "M", "M", "J", "V", "S", "D"];
+
+/** Lo que dice el anticipo (es lo único de la tarjeta que se lee; el resto es dibujo). */
+const AQUI_VERAS = {
+  examen: "Aquí verás tus preguntas, con tiempo.",
+  diagnostico: "Aquí verás cuánto dominas cada tema.",
+  plan: "Aquí verás tus sesiones de la semana.",
+  reevaluacion: "Aquí verás tu nota nueva y cuánto subiste.",
+} as const;
+
+type Anticipo = keyof typeof AQUI_VERAS;
+
+/** Filas de temas vacías: con sus nombres si ya se conocen, si no, líneas quietas. */
+function FilasTemas({ temas }: { temas: string[] }) {
+  const filas = temas.length ? temas.slice(0, 7) : ["", "", "", "", ""];
+  return (
+    <ul className="space-y-2.5">
+      {filas.map((t, i) => (
+        <li key={i}>
+          {t ? (
+            <p className="truncate text-[13px] leading-4 text-gris">{t}</p>
+          ) : (
+            <div className="esqueleto h-2.5" style={{ width: `${72 - ((i * 13) % 30)}%` }} />
+          )}
+          <div className="mt-1.5 h-2 rounded-full bg-papel-2 shadow-[inset_0_1px_1px_rgb(74_46_20/0.08)]" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Anillo vacío con una raya en el centro: la nota que todavía no hay. */
+function AnilloVacio({ antes }: { antes?: boolean }) {
+  return (
+    <div className="flex items-center gap-4">
+      <AnilloAvance valor={0} etiqueta="Todavía sin nota" tamano={64} grosor={7} animar={false}>
+        <span className="cifra text-[18px] text-gris-2">—</span>
+      </AnilloAvance>
+      <div className="min-w-0 flex-1">
+        <p className="cifra text-cifra-s text-gris-2">{antes ? "— → —" : "—/20"}</p>
+        <div className="esqueleto mt-2 h-2.5 w-24" />
+      </div>
+    </div>
+  );
+}
+
+function DibujoAnticipo({ anticipo, temas }: { anticipo: Anticipo; temas: string[] }) {
+  if (anticipo === "plan") {
+    return (
+      <div className="grid grid-cols-7 gap-1.5">
+        {DIAS_SEMANA.map((d, i) => (
+          <div key={i} className="flex flex-col items-center gap-1.5">
+            <span className="text-[11px] font-semibold leading-4 text-gris">{d}</span>
+            <span className="h-14 w-full rounded-lg border-[1.5px] border-dashed border-linea-2 bg-papel/60 sm:h-16" />
+          </div>
+        ))}
+        <div className="esqueleto col-span-4 mt-2 h-2.5" />
+        <div className="esqueleto col-span-2 mt-2 h-2.5" />
+      </div>
+    );
+  }
+  if (anticipo === "examen") {
+    return (
+      <div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="esqueleto h-2.5 w-20" />
+          <span className="text-[15px] font-semibold leading-none tabular-nums text-gris-2">--:--</span>
+        </div>
+        <div className="esqueleto mt-4 h-3" />
+        <div className="esqueleto mt-2 h-3 w-3/4" />
+        <ul className="mt-4 space-y-2">
+          {["A", "B", "C", "D"].map((l) => (
+            <li key={l} className="flex h-9 items-center gap-2.5 rounded-caja bg-papel-2/70 px-2.5">
+              <span className="grid size-5 place-items-center rounded-full bg-hoja text-[11px] font-semibold text-gris">
+                {l}
+              </span>
+              <span className="esqueleto h-2 flex-1 bg-papel-3/70" />
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <AnilloVacio antes={anticipo === "reevaluacion"} />
+      <div className="mt-5">
+        <FilasTemas temas={temas} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Un paso que todavía no toca (simulacro, diagnóstico, plan o reevaluación): el marco con el tono
+ * del agente que lo hará, su retrato a color, un título del mismo tamaño en todos los pasos, un
+ * anticipo QUIETO de lo que aparecerá (anillo vacío, filas de temas, semana vacía) sobre una hoja
+ * blanca y UN botón principal hacia el paso que falta. Llena el alto de la columna desde 1024.
+ */
+export function PasoPendiente({
+  agente,
+  titulo,
+  detalle,
+  rotulo,
+  boton,
+  onClick,
+  anticipo = "diagnostico",
+  temas = [],
+  className,
+}: {
+  agente: AgenteId;
+  titulo: string;
+  detalle?: string;
+  /** Por defecto: «Lo prepara el <agente>». */
+  rotulo?: string;
+  boton?: string;
+  onClick?: () => void;
+  anticipo?: Anticipo;
+  /** Nombres de los temas de la clase (si ya se conocen) para las filas del anticipo. */
+  temas?: string[];
+  className?: string;
+}) {
+  const a = AGENTES[agente];
+  return (
+    <Marco
+      tono={a.suave}
+      className={cx("@container flex flex-col justify-center p-6 sm:p-10 lg:min-h-[34rem]", className)}
+    >
+      <div className="mx-auto grid w-full max-w-[50rem] items-center gap-8 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,320px)] @2xl:gap-12">
+        <div className="flex min-w-0 flex-col items-start">
+          <RetratoDoble agente={agente} chico={64} grande={80} encuadre="busto" />
+          <Rotulo color={a.oscuro} className="mt-5">
+            {rotulo ?? `Lo prepara el ${a.nombre}`}
+          </Rotulo>
+          <h2 className="titulo mt-1.5 max-w-[22ch] text-panel text-tinta">{titulo}</h2>
+          {detalle && <p className="mt-2 max-w-[46ch] text-[16px] leading-[26px] text-tinta-2">{detalle}</p>}
+          {boton && onClick && (
+            <Boton variante="principal" className="mt-6" onClick={onClick}>
+              {boton} <Icono nombre="flecha" />
+            </Boton>
+          )}
+        </div>
+
+        {/* Dos hojas: la de atrás asoma girada; la de adelante trae el anticipo. */}
+        <div className="relative w-full max-w-[360px] @2xl:max-w-none">
+          <div
+            aria-hidden
+            className="absolute inset-0 translate-x-2 translate-y-2 -rotate-2 rounded-tarjeta bg-hoja/60 shadow-suave"
+          />
+          <Tarjeta className="relative p-5 sm:p-6 @2xl:rotate-1">
+            <p className="text-[13px] font-semibold leading-5" style={{ color: a.oscuro }}>
+              {AQUI_VERAS[anticipo]}
+            </p>
+            <div aria-hidden className="mt-4">
+              <DibujoAnticipo anticipo={anticipo} temas={temas} />
+            </div>
+          </Tarjeta>
+        </div>
+      </div>
+    </Marco>
+  );
+}
+
 /* ---------- Una decisión ---------- */
 
 const TAMANOS_DECISION = {
@@ -315,7 +507,7 @@ export function TarjetaDecision({
         <p className={cx("mt-2 font-semibold text-tinta", t.que)}>{pegar(que)}</p>
         {porQue && (
           <p className={cx("mt-1 text-tinta-2", t.porQue)}>
-            <b className="font-semibold text-tinta">Por qué:</b> {pegar(porQue)}
+            <b className="font-semibold text-tinta">Por qué:</b> {pegar(trasDosPuntos(porQue))}
           </p>
         )}
       </div>
