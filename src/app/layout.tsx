@@ -22,14 +22,14 @@ const texto = Figtree({
   display: "swap",
 });
 
-// Solo lo que se lee para estudiar (`.lectura`, `.lectura-grande`). Nunca cursiva.
+// Lo que se lee para estudiar (`.lectura`, `.lectura-grande`) y los títulos de la landing. Nunca cursiva.
 const lectura = Literata({
   variable: "--fuente-lectura",
   subsets: ["latin"],
   axes: ["opsz"],
   style: ["normal"],
   display: "swap",
-  preload: false, // solo se usa dentro de la clase y en un recorte de la portada
+  // Se precarga: los títulos de la landing («/») van con esta serifa.
 });
 
 export const metadata: Metadata = {

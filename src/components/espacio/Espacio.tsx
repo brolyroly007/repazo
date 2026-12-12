@@ -168,7 +168,7 @@ export function Espacio({ id }: { id: string }) {
           <p className="mt-3 text-[16px] leading-[1.6] text-gris">
             Las clases se guardan en el navegador donde las creaste.
           </p>
-          <Link href="/#nueva" className={cx(estiloBoton("principal", "lg"), "mt-8")}>
+          <Link href="/app#nueva" className={cx(estiloBoton("principal", "lg"), "mt-8")}>
             Empezar una clase
           </Link>
         </Marco>

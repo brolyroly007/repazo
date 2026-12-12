@@ -34,7 +34,10 @@ Repazo hace ese trabajo por ti: te mide, te dice qué te falta y te da un plan c
    el antes y el después y, si algo sigue flojo, te agenda un refuerzo.
 
 No necesitas cuenta: tus clases se guardan en tu navegador. Para verlo en un minuto, pulsa
-**«Probar con una clase de ejemplo»** en la portada.
+**«Probar con una clase de ejemplo»** en la app (`/app`, el botón «Empezar» de la landing).
+
+La landing (`/`) solo muestra lo que ofrece Repazo: no sube archivos ni llama a los agentes. Todo
+el servicio vive en `/app` (nueva clase y tus clases) y en `/clase/[id]` (el espacio de cada clase).
 
 ## Los agentes y cómo se reparten el trabajo
 
@@ -138,7 +141,7 @@ cp .env.example .env.local   # y completa las llaves
 npm run dev
 ```
 
-Abre http://localhost:3000.
+Abre http://localhost:3000 (la landing) o http://localhost:3000/app (la app).
 
 ### Variables de entorno
 
@@ -154,7 +157,7 @@ Abre http://localhost:3000.
 
 Con solo `ANTHROPIC_API_KEY` ya funcionan la clase de ejemplo y la opción de pegar texto. Sin el ID
 de Google, el plan igual se agenda: se descarga como archivo `.ics` o se añade a Google Calendar
-evento por evento. La portada avisa qué falta configurar.
+evento por evento. La app (`/app`) avisa qué falta configurar.
 
 ## Desplegarlo en Vercel
 
@@ -190,8 +193,7 @@ deska-panel/           el panel para Deska
 
 ## Imágenes, videos y tipografías
 
-- Los retratos de los siete agentes (`public/agentes/`) y los dos videos ilustrativos de la portada
-  (`public/video/`) se generaron con IA para Repazo. Los videos se muestran con la etiqueta
-  «Video ilustrativo».
+- Los retratos de los siete agentes (`public/agentes/`) y los dos videos de `public/video/` se
+  generaron con IA para Repazo. La landing usa sus cuadros fijos (`.webp`) como fotos de fondo.
 - Las ilustraciones de las opciones y de los vacíos están dibujadas en SVG dentro del código.
 - Tipografías: Bricolage Grotesque, Figtree y Literata (Google Fonts, licencia OFL).

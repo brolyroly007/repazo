@@ -178,7 +178,7 @@ export function PanelCaptura({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =>
                 <Icono nombre="reintentar" /> Reintentar
               </Boton>
             )}
-            <Link href="/#nueva" className={estiloBoton("secundario", "lg")}>
+            <Link href="/app#nueva" className={estiloBoton("secundario", "lg")}>
               Empezar de nuevo
             </Link>
           </>

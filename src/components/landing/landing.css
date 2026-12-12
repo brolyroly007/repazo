@@ -1,0 +1,45 @@
+/* Estilos propios de la landing (fuera de la capa de Tailwind, a propósito). */
+
+.landing {
+  background: #fbfaf6;
+  /* clip (no hidden): recorta lo que asoma por los lados sin romper los sticky */
+  overflow-x: clip;
+}
+
+/* Cambio de contenido dentro de una ventana: se funde y sube 4 px, una vez. */
+@keyframes l-fundir {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.l-fundir {
+  animation: l-fundir 420ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+/* Cursor de escritura: quieto (nada parpadea); se quita al terminar de escribir. */
+.l-cursor {
+  opacity: 0.8;
+}
+
+/* Fila del equipo: corre hacia la izquierda con el desplazamiento, solo en pantallas anchas. */
+@media (min-width: 1024px) {
+  .l-carril {
+    transform: translateX(calc((var(--p, 0) - 0.15) * -62%));
+    will-change: transform;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .l-fundir {
+    animation: none !important;
+  }
+  .landing [style*="var(--p"],
+  .l-carril {
+    transform: none !important;
+  }
+}
