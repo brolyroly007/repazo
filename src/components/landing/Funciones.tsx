@@ -56,7 +56,7 @@ function PanelGrabar() {
       <div className="absolute right-[8%] bottom-[12%] hidden items-center gap-3 rounded-full bg-tinta px-5 py-3 text-hoja shadow-alta sm:flex">
         <span className="size-2.5 rounded-full bg-coral" />
         <span className="text-[15px] font-medium">Grabando</span>
-        <span className="font-mono text-[14px] text-sobre-tinta-2">12:41</span>
+        <span className="text-[14px] text-sobre-tinta-2 tabular-nums">12:41</span>
       </div>
     </Panel>
   );
@@ -94,7 +94,7 @@ function PanelArchivos() {
 function PanelSinCuenta() {
   return (
     <Panel>
-      <Foto src="/video/repaso.webp" posicion="50% 30%" />
+      <Foto src="/video/repaso-subraya.webp" posicion="50% 45%" />
       <Ventana
         className="absolute top-[9%] left-[6%] w-[min(560px,88%)]"
         derecha={

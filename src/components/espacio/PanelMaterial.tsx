@@ -12,16 +12,18 @@ import { AvisoSimulacro } from "./material/AvisoSimulacro";
 import { Descargas } from "./material/Descargas";
 import { Diapositivas } from "./material/Diapositivas";
 import { IndiceTemas, NotaOrquestador } from "./material/IndiceTemas";
+import { Infografia } from "./material/Infografia";
 import { Resumen } from "./material/Resumen";
 
 /* Paso 2 · Material: lo que encontró el Orquestador y lo que escribe el Redactor. */
 
-type Pestana = "resumen" | "apuntes" | "diapositivas";
+type Pestana = "resumen" | "apuntes" | "diapositivas" | "infografia";
 
 const PESTANAS: { id: Pestana; texto: string; corto?: string }[] = [
   { id: "resumen", texto: "Resumen" },
   { id: "apuntes", texto: "Apuntes por tema", corto: "Apuntes" },
-  { id: "diapositivas", texto: "Diapositivas" },
+  { id: "diapositivas", texto: "Diapositivas", corto: "Diapos" },
+  { id: "infografia", texto: "Infografía" },
 ];
 
 const TITULO_ESPERA: Record<Pestana, string> = {
@@ -29,6 +31,7 @@ const TITULO_ESPERA: Record<Pestana, string> = {
   resumen: "El Redactor está escribiendo tu resumen y tus diapositivas",
   apuntes: "El Redactor está ordenando tus apuntes por tema",
   diapositivas: "El Redactor está armando tus diapositivas",
+  infografia: "El Redactor está escribiendo lo que va en tu infografía",
 };
 
 /** El color del paso (el del Redactor, como la cabecera de la clase y el riel): el Orquestador va
@@ -39,6 +42,7 @@ const QUE_FALTA: Record<Pestana, string> = {
   resumen: "tu resumen",
   apuntes: "tus apuntes por tema",
   diapositivas: "tus diapositivas",
+  infografia: "tu infografía",
 };
 
 /** Lo último que hizo el Redactor sobre ESA parte (el resumen y las diapositivas llegan juntos). */
@@ -139,6 +143,7 @@ export function PanelMaterial({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =
     resumen: !!clase.material,
     apuntes: !!clase.apuntes,
     diapositivas: !!clase.material,
+    infografia: !!clase.material,
   };
   const marca = (p: Pestana): "trabajando" | "error" | undefined =>
     listo[p] ? undefined : estado === "error" ? "error" : "trabajando";
@@ -157,6 +162,8 @@ export function PanelMaterial({ clase, onIr }: { clase: Clase; onIr: (p: Paso) =
         <Resumen m={clase.material!} />
       ) : pestana === "apuntes" ? (
         <Apuntes a={clase.apuntes!} />
+      ) : pestana === "infografia" ? (
+        <Infografia clase={clase} />
       ) : (
         <Diapositivas clase={clase} />
       );

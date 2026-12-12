@@ -87,7 +87,7 @@ export function Formatos() {
       <div className="relative z-0 overflow-hidden pt-6">
         <p
           aria-hidden
-          className={cx(SERIFA, "text-center text-[10.2vw] leading-[1.02] whitespace-nowrap text-tinta")}
+          className={cx(SERIFA, "text-center text-[9.4vw] leading-[1.02] whitespace-nowrap text-tinta")}
           style={{ transform: "translateY(calc(clamp(0, var(--p, 0) - 0.3, 0.26) * 3em))" }}
         >
           Hecho para estudiar

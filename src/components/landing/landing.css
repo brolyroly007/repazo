@@ -4,6 +4,17 @@
   background: #fbfaf6;
   /* clip (no hidden): recorta lo que asoma por los lados sin romper los sticky */
   overflow-x: clip;
+  font-family: var(--fuente-cuerpo), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  letter-spacing: -0.006em;
+}
+
+/* Todos los títulos y textos «de lectura» de la landing: la misma serifa ancha, peso 400. */
+.landing .font-lectura {
+  font-family: var(--fuente-titular), Georgia, serif;
+  font-weight: 400;
+  font-variation-settings: "wdth" 112;
+  font-optical-sizing: auto;
 }
 
 /* Cambio de contenido dentro de una ventana: se funde y sube 4 px, una vez. */

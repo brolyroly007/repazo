@@ -84,7 +84,7 @@ function EnVivo({ lineas }: { lineas: number }) {
     <ul className="space-y-2">
       {EN_VIVO.slice(0, lineas).map((l, i) => (
         <li key={l.t} className="l-fundir flex gap-2.5 text-[12.5px] leading-[1.5] text-tinta-2">
-          <span className="w-8 shrink-0 font-mono text-[11px] leading-[19px] text-gris">{l.t}</span>
+          <span className="w-8 shrink-0 text-[11px] leading-[19px] text-gris tabular-nums">{l.t}</span>
           <span>
             {l.x}
             {i === lineas - 1 && <span className="l-cursor ml-0.5 inline-block h-[13px] w-px translate-y-[2px] bg-tinta" />}
@@ -216,7 +216,7 @@ export function Escena() {
           Siete agentes, un solo repaso
           <Icono nombre="flecha" tamano={14} />
         </a>
-        <h1 className={cx(SERIFA, "mt-6 text-[52px] leading-[1.02] sm:text-[68px] xl:text-[84px]")}>
+        <h1 className={cx(SERIFA, "mt-6 text-[44px] leading-[1.04] sm:text-[60px] xl:text-[72px]")}>
           El repaso de tu clase, listo para el{" "}
           <Subrayado color="#E5A436" forma={1} grosor={7} retraso={500}>
             examen

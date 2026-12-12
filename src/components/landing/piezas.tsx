@@ -8,7 +8,7 @@ import { Icono, cx } from "@/components/ui";
 export const CONTENEDOR = "mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-10";
 
 /** Títulos con serifa (Literata, peso normal), como en las referencias editoriales. */
-export const SERIFA = "font-lectura font-normal tracking-[-0.025em]";
+export const SERIFA = "font-lectura font-normal tracking-[-0.02em]";
 
 /** Rótulo chico sobre un título («Simulacro», «Funciones»…). */
 export function Antetitulo({ children, className }: { children: ReactNode; className?: string }) {

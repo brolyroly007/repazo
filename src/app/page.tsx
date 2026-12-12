@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Inter, Roboto_Serif } from "next/font/google";
 import { BandaSimulacro } from "@/components/landing/BandaSimulacro";
 import { Ciclo } from "@/components/landing/Ciclo";
 import { Cursos } from "@/components/landing/Cursos";
@@ -10,6 +11,17 @@ import { Funciones } from "@/components/landing/Funciones";
 import { Navegacion } from "@/components/landing/Navegacion";
 import "@/components/landing/landing.css";
 
+// Letras SOLO de la landing (se cargan aquí y no en la app): una serifa ancha para los títulos
+// y una sans de lectura para todo lo demás. Así toda la landing habla con dos voces, no cuatro.
+const titular = Roboto_Serif({
+  variable: "--fuente-titular",
+  subsets: ["latin"],
+  axes: ["opsz", "wdth"],
+  style: ["normal"],
+  display: "swap",
+});
+const cuerpo = Inter({ variable: "--fuente-cuerpo", subsets: ["latin"], display: "swap" });
+
 export const metadata: Metadata = {
   title: "Repazo · El repaso de tu clase, listo para el examen",
 };
@@ -20,7 +32,7 @@ export const metadata: Metadata = {
  */
 export default function Landing() {
   return (
-    <div className="landing flex min-h-full flex-col">
+    <div className={`${titular.variable} ${cuerpo.variable} landing flex min-h-full flex-col`}>
       <Navegacion />
       <main className="flex-1">
         <Escena />

@@ -61,7 +61,7 @@ export function Cierre() {
       {/* Fondo: bloque mostaza con números de clase a la izquierda y foto a la derecha */}
       <div aria-hidden className="absolute inset-0 grid grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)]">
         <div className="relative overflow-hidden bg-mostaza">
-          <ul className="absolute top-8 left-6 hidden space-y-2 sm:block font-mono text-[13px] text-tinta/60 sm:left-10 sm:text-[14px]">
+          <ul className="absolute top-8 left-6 hidden space-y-2 sm:block text-[13px] tabular-nums text-tinta/60 sm:left-10 sm:text-[14px]">
             {["vie 11 · repaso", "sáb 12 · repaso", "dom 13 · repaso", "mar 15 · reevaluación", "jue 17 · examen"].map((d) => (
               <li key={d}>{d}</li>
             ))}
@@ -69,7 +69,7 @@ export function Cierre() {
           <p className="absolute -bottom-10 -left-6 font-lectura text-[260px] leading-none text-tinta/10">17</p>
         </div>
         <div className="relative">
-          <Image src="/video/repaso.webp" alt="" fill sizes="60vw" className="object-cover object-[60%_40%]" />
+          <Image src="/video/repaso-sonrie.webp" alt="" fill sizes="60vw" className="object-cover object-[62%_35%]" />
         </div>
       </div>
 
